@@ -3,7 +3,7 @@
 	<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Crude Crew</title>
+		<title>Crude Crew • Texas</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -90,8 +90,8 @@ body {
 	z-index: 1;
 }
 		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.1216005309.icon.png" />
-<link rel="apple-touch-icon" href="index.1216005309.apple-touch-icon.png"/>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.5784d9b159f6.icon.png" />
+<link rel="apple-touch-icon" href="index.5784d9b159f6.apple-touch-icon.png"/>
 
 	</head>
 	<body>
@@ -104,14 +104,14 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.1216005309.png" alt="">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.5784d9b159f6.png" alt="">
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="index.1216005309.js"></script>
+		<script src="index.5784d9b159f6.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index.1216005309","experimentalVK":false,"fileSizes":{"index.1216005309.pck":52015004,"index.1216005309.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index.5784d9b159f6","experimentalVK":false,"fileSizes":{"index.5784d9b159f6.pck":54501044,"index.5784d9b159f6.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -215,6 +215,155 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 }());
 		</script>
-	</body>
+	<style>
+#lab,#actions,#closet{position:fixed;z-index:1000;font:700 clamp(12px,1.3vw,15px) system-ui;color:#302336}
+#lab,#actions{display:flex;left:var(--mid,50%);transform:translateX(-50%);gap:4px;padding:5px;border-radius:16px;background:#302336;white-space:nowrap;box-shadow:0 3px #24172538}
+#lab{top:3%}#actions{bottom:4%}
+#lab button,#actions button,#closet button{border:0;border-radius:11px;color:#ffefcf;background:transparent;padding:9px 12px;font:inherit;cursor:pointer}
+#lab button.on,#actions button.on,#actions #dress{background:#ffbc37;color:#302336}
+#actions #play{background:#16776b;color:white}
+#lab button:hover,#actions button:hover,#closet button:hover{outline:2px solid #fff}
+#closet{right:14px;top:14px;bottom:14px;width:min(36vw,410px);box-sizing:border-box;overflow:auto;background:#fff2d6;border:3px solid #302336;border-radius:24px;box-shadow:0 5px #302336;scrollbar-width:thin}
+#closet header{position:sticky;top:0;background:#fff2d6;padding:14px 18px 10px;font-size:23px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e6cca6}
+#closet button{background:#efdbb8;color:#302336;padding:7px 10px;font-size:13px}
+#closet section{padding:0 18px 16px}
+#closet h4{margin:15px 0 7px;text-transform:uppercase;letter-spacing:1px;font-size:12px;color:#975122}
+#closet section div{display:flex;flex-wrap:wrap;gap:6px}
+#closet button.on{background:#302336;color:#fff4d8}
+#closet button.dot{border-radius:50%;height:28px;width:28px;border:1px solid #30233642;margin:3px}
+#closet button.dot.on{outline:3px solid #302336;outline-offset:2px}
+#closet footer{display:flex;gap:8px;padding:0 18px 18px}
+#closet #random{background:#ffbc37}
+body.playing #lab{display:none}body.playing #actions,body.playing #closet{display:none}
+@media(max-width:940px){#actions,#lab{gap:1px}#actions button,#lab button{padding:7px 6px}}
+@media(max-width:760px){#closet{left:6px;right:6px;top:59%;bottom:8px;width:auto}#actions{bottom:var(--bot,3%)}#lab{top:1%}#actions button,#lab button{font-size:11px;padding:6px 4px}}
+#tray{position:fixed;left:var(--mid,50%);transform:translateX(-50%);bottom:calc(var(--bot,4%) + 56px);width:min(360px,92vw);background:#302336;color:#fff4d8;border-radius:16px;padding:8px;z-index:1010;box-shadow:0 3px #24172538}
+#tray:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#tray button{font:700 13px system-ui;border:0;border-radius:9px;padding:10px 4px;cursor:pointer;background:#fff2d6;color:#302336}
+#tray button.special{background:#ace9d6}
+#tray{max-height:52vh;overflow:auto}
+#tray button:hover,#tray button.active{background:#ffbc37}
+#actions{max-width:96vw;overflow:auto}
+@media(max-width:1060px){#actions button{padding:7px 5px}}
+</style>
+<div id="lab"><button>Všetci</button><button>Očká</button><button>Učeň</button><button>Kovboj</button></div>
+<div id="tray" hidden></div><div id="actions"><button id="dress">Šatňa</button><button id="turn">Otočiť</button><button id="zoom">Detail</button><button id="run">Beh</button><button id="tool">Náradie</button><button id="emote">Gestá</button><button id="play" disabled>Načítavam…</button></div>
+<aside id="closet" hidden><header>Šatňa<button id="closeDress">Hotovo ✓</button></header><section id="fields"></section><footer><button id="random">Prekvap ma</button><button id="resetLook">Pôvodný vzhľad</button></footer></aside>
+<script>
+(()=>{
+const $=s=>document.getElementById(s), panel=$('closet'), picks=[...document.querySelectorAll('#lab button')]
+const groups=[
+['gender','Postava','male female','Ropár Ropárka'],
+['hat','Na hlavu','helmet cowboy cap beanie tophat','Prilba Kovboj Šiltovka Čiapka Cylinder'],
+['helmet_color','Farba pokrývky','#e0b526 #db5336 #ff8c26 #f5e6c4 #2c9385 #354a76 #513352 #262733 #cc6691'],
+['hair','Účes','short afro curly mullet ponytail pigtails braids bob long','Krátke Afro Kučery Mullet Chvost Copíky Vrkoče Mikádo Dlhé'],
+['hair_color','Vlasy a fúzy','#6e4527 #2b2220 #c9a24a #a9532c #d9d4cc #f2b26c #9a3972'],
+['skin_color','Pleť','#eba27a #f2b48c #e8a77a #c98a5e #a86a45 #7a4a30 #f7cfb0'],
+['facial_hair','Fúzy','none mustache handlebar walrus beard goatee chops stubble','Bez Klasika Zatočené Mrož Brada Briadka Bokombrady Strnisko'],
+['glasses','Okuliare','none aviator shades round nerd star monocle','Bez Pilotky Slnečné Okrúhle Hranaté Hviezdy Monokel'],
+['extra','Doplnok','none toothpick cigar earring bowtie bandaid flower pencil','Bez Špáradlo Cigara Náušnica Motýlik Náplasť Kvet Ceruzka'],
+['outfit','Farebná súprava','texas canada norway nigeria brazil siberia uae saudi venezuela gbely','Texas Kanada Nórsko Nigéria Brazília Sibír Emiráty Arábia Venezuela Gbely'],
+['suit_color','Kombinéza','#f28c28 #cd3c33 #268478 #3162a3 #634284 #3a3740 #eab528 #f5e6c4 #df6380'],
+['glove_color','Rukavice','#f5e6c4 #5b4636 #282631 #e4a428 #b53c32 #277976']]
+const defaults=[{}, {hair:'curly',facial_hair:'none',extra:'pencil'}, {hat:'cowboy',hair:'mullet',facial_hair:'handlebar',extra:'toothpick'}].map(o=>({...Object.fromEntries(groups.map(([k,,v])=>[k,v.split(' ')[0]])),facial_hair:'mustache',...o}))
+let data=structuredClone(defaults)
+const key='cc-crew-v1'
+try{let v=JSON.parse(localStorage.getItem(key));if(v?.length===3&&defaults.every((o,i)=>groups.every(([k,,vals])=>(vals.split(' ').includes(v[i][k])||(k.endsWith('_color')&&/^#[a-f0-9]{6}$/.test(v[i][k]))))))data=v}catch{}
+Object.assign(window,{txStyle:0,txReady:-1,txPlay:false,txMove:0,txGesture:"wave",txTool:"spoon",txTurn:0,txRun:false,txWidth:1,txHeight:1,txZoom:1,txData:JSON.stringify(data),txRev:0})
+function layout(){
+ const small=innerWidth<=760, open=!panel.hidden
+ window.txWidth=open&&!small?1-(panel.offsetWidth+22)/innerWidth:1
+ window.txHeight=open&&small?.59:1
+ document.body.style.setProperty('--mid',txWidth*50+'%')
+ document.body.style.setProperty('--bot',open?'42%':'3%')
+}
+function render(){
+ const look=data[txStyle-1]
+ if(!look)return
+ $('fields').replaceChildren()
+ for(let [k,title,vals,names] of groups){
+ if(!names&&!vals.split(' ').includes(look[k]))vals+=' '+look[k]
+ const h=document.createElement('h4'), row=document.createElement('div')
+ h.textContent=title
+ $('fields').append(h,row)
+ vals.split(' ').forEach((v,i)=>{
+ const b=document.createElement('button')
+ if(names)b.textContent=names.split(' ')[i]
+ else{b.className='dot';b.style.background=v;b.title=title+' '+(i+1)}
+ b.classList.toggle('on',look[k]===v)
+ b.onclick=()=>{look[k]=v;
+ if(k==='outfit')Object.assign(look,v==='texas'?{suit_color:'#f28c28',helmet_color:'#e0b526',glove_color:'#f5e6c4'}:JSON.parse(window.txPalettes)[v])
+ if(k==='extra'&&v==='flower')look.hat='helmet'
+ if(k==='hat'&&v!=='helmet'&&look.extra==='flower')look.extra='none'
+ if(['suit_color','helmet_color','glove_color'].includes(k))look.outfit='texas';save()}
+ row.append(b)
+ })
+ }
+}
+function save(){window.txData=JSON.stringify(data);window.txRev++;try{localStorage.setItem(key,txData)}catch{}render()}
+function pick(i){window.txStyle=i;picks.forEach((b,j)=>b.classList.toggle('on',i===j));if(!i){panel.hidden=true;window.txZoom=1;$('zoom').classList.remove('on')}layout();render();$('canvas').focus()}
+picks.forEach((b,i)=>b.onclick=()=>pick(i))
+pick(1)
+window.addEventListener('resize',layout)
+$('dress').onclick=()=>{if(txReady!==1)return;if(!txStyle)pick(1);panel.hidden=!panel.hidden;layout()}
+$('closeDress').onclick=()=>{panel.hidden=true;layout()}
+$('resetLook').onclick=()=>{data[txStyle-1]={...defaults[txStyle-1]};save()}
+$('random').onclick=()=>{for(const [k,,v] of groups){let a=v.split(' ');data[txStyle-1][k]=a[Math.floor(Math.random()*a.length)]}
+ const l=data[txStyle-1]
+ if(l.extra==='flower')l.hat='helmet'
+ if(l.outfit!=='texas')Object.assign(l,JSON.parse(window.txPalettes)[l.outfit])
+ save()}
+$('turn').onclick=()=>window.txTurn+=Math.PI/4
+$('zoom').onclick=e=>{if(!txStyle)pick(1);window.txZoom=txZoom===1?1.52:1;e.target.classList.toggle('on',txZoom>1)}
+$('run').onclick=e=>{window.txRun=!txRun;e.target.classList.toggle('on',txRun)}
+const goofy={tube:'Panák',spin:'Vrtuľa',sneeze:'Hapčí!'}
+function gesture(id){window.txGesture=id;window.txMove++}
+window.addEventListener('keydown',e=>{
+ if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
+ const id=Object.keys(goofy)[['Digit7','Digit8','Digit9'].indexOf(e.code)]
+ if(id&&txReady===1){gesture(id);tray.hidden=true}
+})
+const gestures={...goofy,wave:'Zamávať',point:'Ukázať',facepalm:'Ach jaj',dance:'Tanec',chicken:'Sliepka',shrug:'Čo ja viem',butt_wiggle:'Zavŕtiť',fart:'Prdnúť',middle_finger:'Prostredník'}
+const tools={spoon:'Lyžica',ladle:'Naberačka',trowel:'Lopatka',shovel:'Lopata',pickaxe:'Krompáč',drill:'Vrták',stick:'Palica',rod:'Virguľa',scanner:'Skener',xray:'Röntgen',dynamite:'Dynamit'}
+const tray=$('tray')
+function showChoices(group){
+ if(!tray.hidden&&tray.dataset.mode===group){tray.hidden=true;return}
+ tray.dataset.mode=group;tray.replaceChildren();tray.hidden=false
+ for(const [id,title] of Object.entries(group==='tool'?tools:gestures)){
+  let b=document.createElement('button');b.textContent=title
+  if(id in goofy){b.className='special';b.textContent=(7+Object.keys(goofy).indexOf(id))+' · '+title}
+  if(group==='tool'&&txTool===id)b.className='active'
+  b.onclick=()=>{if(group==='tool')window.txTool=id;else gesture(id);tray.hidden=true;$('canvas').focus()}
+  tray.append(b)
+ }
+}
+for(const id of ['tool','emote'])$(id).onclick=()=>showChoices(id)
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#tray,#tool,#emote'))tray.hidden=true})
+const ready=setInterval(()=>{if(txReady===1){for(const l of data)if(l.outfit!=="texas")Object.assign(l,JSON.parse(window.txPalettes)[l.outfit]);render();clearInterval(ready);$('play').disabled=false;$('play').textContent='Do hry →'}},150)
+$('play').onclick=()=>{if(!txStyle)pick(1);panel.hidden=true;layout();window.txPlay=true;picks[0].textContent='Pôvodný';document.body.classList.add('playing');$('canvas').focus()}
+window.addEventListener('keydown',e=>{if(/^F[6-9]$/.test(e.key)){e.preventDefault();pick(Number(e.key.slice(1))-6)}})
+})()
+</script>
+<style>
+#check{position:fixed;top:15%;left:10px;display:grid;gap:4px;z-index:5}
+#check button{border:0;border-radius:9px;background:#302336;color:#fff2d6;padding:8px;font:bold 13px system-ui;cursor:pointer}
+#check button.active{background:#ffbc37;color:#302336}
+.playing #check{display:none}
+</style>
+<div id="check" style="display:none"></div>
+<script>
+Object.assign(window,{rate:1,work:'',walkSpeed:0})
+for(const [label,fn] of Object.entries({
+ Spredu:()=>txTurn=0,Zboku:()=>txTurn=-Math.PI/2,Zozadu:()=>txTurn=Math.PI,
+ '¼ času':b=>rate=b.classList.toggle('active')?.25:1,
+ Chôdza:b=>{txRun=false;document.getElementById('run').classList.remove('on');walkSpeed=b.classList.toggle('active')?1.35:0},
+ Práca:b=>work=b.classList.toggle('active')?(['spoon','ladle'].includes(txTool)?'scoop':'dig'):''
+})){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>fn(b);document.getElementById('check').append(b)
+}
+document.getElementById('run').addEventListener('click',()=>{walkSpeed=0;document.querySelector('#check').children[4].classList.remove('active')})
+document.getElementById('tray').addEventListener('click',()=>{if(work)work=['spoon','ladle'].includes(txTool)?'scoop':'dig'})
+</script>
+</body>
 </html>
 
