@@ -1,0 +1,71 @@
+Dusty Spur • Crude Crew
+Hudba • Kevin MacLeod (incompetech.com) • Bama Country, Corncob, Whiskey on the Mississippi
+https://creativecommons.org/licenses/by/4.0/
+3D predlohy upravené v Blenderi pre Crude Crew.
+CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+Šachy • Chess Set • Jarlan Perez https://poly.pizza/m/00f9MZIwA1V CC BY 3.0
+7 • Round Rug • Quaternius • https://poly.pizza/m/ZYBzMHnSbM • CC0 1.0
+201 • Guitar Amp • Poly by Google • https://poly.pizza/m/3FiWjHDj0Zf • CC-BY 3.0
+201 • Simple buttons switches dials • Wesley Thompson • https://poly.pizza/m/fQ2xH1bCbB9 • CC-BY 3.0
+202 • Pool Table • Evol-Love • https://poly.pizza/m/7GzmqI1M0fC • CC-BY 3.0
+203 • Dartboard • Jarlan Perez • https://poly.pizza/m/drNqt_5ReeP • CC-BY 3.0
+204 • Pool Table • Evol-Love • https://poly.pizza/m/7GzmqI1M0fC • CC-BY 3.0
+205 • Bull • Quaternius • https://poly.pizza/m/a8PIIYwF7r • CC0 1.0
+206 • Electronic Game • burunduk • https://poly.pizza/m/QIJoiNqjrk • CC-BY 3.0
+207 • Vending Macine • DavesParable • https://poly.pizza/m/KJxNU39kOa • CC-BY 3.0
+207 • Rubber Duck • Poly by Google • https://poly.pizza/m/9pffFcv7LSm • CC-BY 3.0
+208 • Punching Bag • Zsky • https://poly.pizza/m/4VgbuuhY8j • CC-BY 3.0
+209 • Electronic Game • burunduk • https://poly.pizza/m/QIJoiNqjrk • CC-BY 3.0
+210 • Pool Table • Evol-Love • https://poly.pizza/m/7GzmqI1M0fC • CC-BY 3.0
+211 • Dartboard • Jarlan Perez • https://poly.pizza/m/drNqt_5ReeP • CC-BY 3.0
+212 • Round Table • CMHT Oculus • https://poly.pizza/m/3paLEqUfSyb • CC-BY 3.0
+225 • Saddle • Poly by Google • https://poly.pizza/m/dSMm_V4sKNr • CC-BY 3.0
+278 • Life preserver • Poly by Google • https://poly.pizza/m/7n1vrlFN0GH • CC-BY 3.0
+232 • Barrel • Quaternius • https://poly.pizza/m/MraIiFnpAY • CC0 1.0
+183 • Kitchen Stool • Zsky • https://poly.pizza/m/ZqYn9y6cCG • CC-BY 3.0
+Copyright (c) 2025, Jeff Hlywa (jhlywa@gmail.com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
