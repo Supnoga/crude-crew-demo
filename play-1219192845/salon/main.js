@@ -4115,16 +4115,16 @@
           // Power ring right around the sight: release while the white tip is in the green part.
           const top = -Math.PI / 2, good = s2.power >= 0.56 && s2.power <= 0.76;
           c.lineCap = "round";
-          for (const [from, to, col, w] of [[0, 1, "#21152fcc", 13], [0.56, 0.76, mint, 9], [0, s2.power, good ? mint : paper, 5]]) {
+          for (const [from, to, col, w] of [[0, 1, "#21152fcc", 20], [0.56, 0.76, mint, 14], [0, s2.power, good ? mint : paper, 8]]) {
             if (to <= from) continue;
             c.beginPath();
-            c.arc(x, y, 34, top + from * tau, top + to * tau);
+            c.arc(x, y, 54, top + from * tau, top + to * tau);
             c.strokeStyle = col;
             c.lineWidth = w;
             c.stroke();
           }
           c.lineCap = "butt";
-          dot(x + Math.cos(top + s2.power * tau) * 34, y + Math.sin(top + s2.power * tau) * 34, 7, paper, ink, 2);
+          dot(x + Math.cos(top + s2.power * tau) * 54, y + Math.sin(top + s2.power * tau) * 54, 11, paper, ink, 3);
         }
         dot(x, y, 13, "", s2.easy || s2.power >= 0.56 && s2.power <= 0.76 ? mint : gold, 3);
         line(x - 17, y, x + 17, y, ink);
@@ -4736,7 +4736,7 @@
     return {
       name: soccer ? "Table Football" : "Air Hockey",
       live: true,
-      tip: soccer ? "W/S and F · arrows ↑/↓ and Enter. Slide the rows, time the kick at the ball." : "Bottom plays WASD, top plays arrows. First to 7 goals wins.",
+      tip: soccer ? "Mouse moves the rows, click to kick · or W/S and F · arrows ↑/↓ and Enter." : "Mouse moves your mallet · or WASD (bottom), arrows (top). First to 7 goals wins.",
       init() {
         let s2 = {
           score: [0, 0],
@@ -5794,9 +5794,9 @@
     s.online = m === "online";
     if (id2 === "darts" || id2 === "clock") s.easy = easy && !s.online;
     if (id2 === "hockey" && s.ai)
-      $("#tip").textContent = "WASD or arrows · defend the bottom goal and shoot up.";
+      $("#tip").textContent = "Mouse, WASD or arrows · defend the bottom goal and shoot up.";
     const hint = $("#tip");
-    const parts = hint.textContent.split(/(Space|WASD|A\/D|W\/S|Enter|← →|↑ ↓|arrows)/g);
+    const parts = hint.textContent.split(/(Space|WASD|A\/D|W\/S|Enter|← →|↑ ↓|arrows|Mouse)/g);
     hint.replaceChildren(
       ...parts.map((part, index) => {
         if (index % 2 === 0) return part;
