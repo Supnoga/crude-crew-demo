@@ -1,4 +1,527 @@
 (() => {
+  // art.js
+  var $ = (s2) => document.querySelector(s2);
+  var board = $("#board");
+  var c = board.getContext("2d");
+  var tau = 2 * Math.PI;
+  var clamp = (n, a, b) => Math.max(a, Math.min(n, b));
+  var dist = (x, y) => Math.hypot(x, y);
+  var gold = "#ffc54b";
+  var mint = "#57e9ca";
+  var paper = "#fff1cc";
+  var ink = "#21172c";
+  var red = "#ff655e";
+  var blue = "#6daeff";
+  function box(x, y, w, h, color, r = 0, stroke = "", lw = 2) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    paint(color, stroke, lw);
+  }
+  function dot(x, y, r, color, stroke = "", lw = 2) {
+    c.beginPath();
+    c.arc(x, y, r, 0, tau);
+    paint(color, stroke, lw);
+  }
+  function paint(color, stroke, lw) {
+    if (color) {
+      c.fillStyle = color;
+      c.fill();
+    }
+    if (stroke) {
+      c.lineWidth = lw;
+      c.strokeStyle = stroke;
+      c.stroke();
+    }
+  }
+  function line(x, y, a, b, color, w = 3) {
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(a, b);
+    c.lineWidth = w;
+    c.lineCap = "round";
+    c.strokeStyle = color;
+    c.stroke();
+  }
+  function text(t, x, y, size = 24, color = paper, font = "Fredoka", align = "center") {
+    c.fillStyle = color;
+    c.textAlign = align;
+    c.textBaseline = "middle";
+    c.font = size + "px " + font;
+    c.fillText(t, x, y);
+  }
+  function ball(x, y, r, col) {
+    const g2 = c.createRadialGradient(x - r * 0.35, y - r * 0.42, 0, x, y, r);
+    g2.addColorStop(0, "white");
+    g2.addColorStop(0.26, col);
+    g2.addColorStop(0.72, col);
+    g2.addColorStop(1, "#291934");
+    dot(x, y + 3, r, "#140f2077");
+    dot(x, y, r, g2, ink, 1);
+  }
+  function table(color) {
+    box(14, 15, 972, 570, "#170f20", 42);
+    box(16, 7, 968, 568, "#783728", 42, gold, 5);
+    box(31, 21, 938, 540, "#321f30", 31);
+    box(47, 37, 906, 508, color, 23, "#0c1826", 5);
+    for (let i = 1; i < 8; i++) for (let y of [26, 556]) dot(50 + i * 112.5, y, 4, "#ffe5a0");
+  }
+  var keys = /* @__PURE__ */ new Set();
+  function axis(a, b, k = keys) {
+    return +k.has(b) - k.has(a);
+  }
+  var ac;
+  function audioUnlock() {
+    try {
+      ac ??= new AudioContext();
+      if (ac.state === "suspended") ac.resume();
+    } catch {
+    }
+  }
+  var silent = false;
+  var noiseBuf;
+  var knockAt = 0;
+  function knock(f = 2600, d = 0.04, vol = 0.2, q = 3) {
+    if (silent || !ac || $("#sound").dataset.mute) return;
+    if (ac.currentTime - knockAt < 0.012) return;
+    knockAt = ac.currentTime;
+    if (!noiseBuf) {
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.25 | 0, ac.sampleRate);
+      const ch = noiseBuf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    }
+    const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), v = ac.createGain();
+    src.buffer = noiseBuf;
+    bp.type = "bandpass";
+    bp.frequency.value = f;
+    bp.Q.value = q;
+    v.gain.setValueAtTime(clamp(vol, 0.01, 0.8), ac.currentTime);
+    v.gain.exponentialRampToValueAtTime(1e-3, ac.currentTime + d);
+    src.connect(bp).connect(v).connect(ac.destination);
+    src.start(0, Math.random() * 0.15);
+    src.stop(ac.currentTime + d + 0.02);
+  }
+  function beep(f = 370, d = 0.055, type = "sine") {
+    if (silent || !ac || $("#sound").dataset.mute) return;
+    let o = ac.createOscillator(), v = ac.createGain();
+    o.type = type;
+    o.frequency.value = f;
+    v.gain.setValueAtTime(0.085, ac.currentTime);
+    v.gain.exponentialRampToValueAtTime(1e-3, ac.currentTime + d);
+    o.connect(v).connect(ac.destination);
+    o.start();
+    o.stop(ac.currentTime + d);
+  }
+  // Online high scores (Oliver 19.12.): one retained MQTT message per game on the public broker
+  // the co-op lobby already uses. Top 10 [name, score]; higher is better for every board.
+  var HS = { ws: null, buf: new Uint8Array(0), boards: {}, loaded: {}, pending: {}, current: "", up: false, wait: 0, ping: 0 };
+  var HS_TOPIC = "crudecrew/hs1/";
+  function hsStr(t) {
+    const b = new TextEncoder().encode(t);
+    return [b.length >> 8, b.length & 255, ...b];
+  }
+  function hsPacket(head, body) {
+    const len = [];
+    let n = body.length;
+    do {
+      let d = n & 127;
+      n >>= 7;
+      len.push(n ? d | 128 : d);
+    } while (n);
+    return new Uint8Array([head, ...len, ...body]);
+  }
+  function hsSend(p) {
+    if (HS.ws && HS.ws.readyState === 1) HS.ws.send(p);
+  }
+  function hsConnect() {
+    if (HS.ws || typeof WebSocket === "undefined") return;
+    let ws;
+    try {
+      ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", ["mqtt"]);
+    } catch {
+      return;
+    }
+    HS.ws = ws;
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => {
+      const id = "ccspur" + Math.random().toString(36).slice(2, 12);
+      hsSend(hsPacket(16, [0, 4, 77, 81, 84, 84, 4, 2, 0, 60, ...hsStr(id)]));
+      hsSend(hsPacket(130, [0, 1, ...hsStr(HS_TOPIC + "#"), 0]));
+      HS.up = true;
+      HS.wait = 0;
+      clearInterval(HS.ping);
+      HS.ping = setInterval(() => hsSend(new Uint8Array([192, 0])), 45e3);
+      // No retained message within a few seconds = that board is still empty.
+      setTimeout(() => {
+        for (const g in HS.pending) {
+          HS.loaded[g] = true;
+          hsSubmit(g, HS.pending[g]);
+        }
+        if (HS.current) hsShow(HS.current);
+      }, 5e3);
+    };
+    ws.onmessage = (e) => {
+      const add = new Uint8Array(e.data), all = new Uint8Array(HS.buf.length + add.length);
+      all.set(HS.buf);
+      all.set(add, HS.buf.length);
+      let at = 0;
+      while (at + 2 <= all.length) {
+        let len = 0, mul = 1, i = at + 1, byte;
+        do {
+          byte = all[i++];
+          len += (byte & 127) * mul;
+          mul *= 128;
+        } while (byte & 128 && i < all.length);
+        if (byte & 128 || i + len > all.length) break;
+        const first = all[at], type = first >> 4, body = all.subarray(i, i + len);
+        at = i + len;
+        if (type !== 3 || body.length < 2) continue;
+        const tl = body[0] << 8 | body[1], topic = new TextDecoder().decode(body.subarray(2, 2 + tl));
+        const skip = first >> 1 & 3 ? 2 : 0;
+        try {
+          const list = JSON.parse(new TextDecoder().decode(body.subarray(2 + tl + skip)));
+          const game3 = topic.slice(HS_TOPIC.length);
+          if (Array.isArray(list) && /^[\w.]{1,20}$/.test(game3))
+            HS.boards[game3] = list.filter((r) => Array.isArray(r) && typeof r[0] === "string" && Number.isFinite(r[1])).slice(0, 10).map((r) => [r[0].slice(0, 16), +r[1]]);
+          HS.loaded[game3] = true;
+          if (HS.pending[game3]) hsSubmit(game3, HS.pending[game3]);
+          if (game3 === HS.current) hsShow(HS.current);
+        } catch {
+        }
+      }
+      HS.buf = all.slice(at);
+    };
+    ws.onclose = ws.onerror = () => {
+      if (HS.ws !== ws) return;
+      HS.ws = null;
+      HS.up = false;
+      HS.buf = new Uint8Array(0);
+      clearInterval(HS.ping);
+      HS.wait = Math.min(6e4, (HS.wait || 2500) * 2);
+      setTimeout(hsConnect, HS.wait);
+    };
+  }
+  function hsName() {
+    const n = String(parent.spurName || "").trim().slice(0, 16);
+    return n || "Oilman";
+  }
+  function hsSubmit(id3, n) {
+    if (!(n > 0) || !Number.isFinite(n)) return;
+    hsConnect();
+    if (!HS.loaded[id3] || !HS.up) {
+      HS.pending[id3] = Math.max(n, HS.pending[id3] || 0);
+      return;
+    }
+    delete HS.pending[id3];
+    const me = hsName(), list = (HS.boards[id3] || []).slice();
+    const mine = list.find((r) => r[0] === me);
+    if (mine && mine[1] >= n) return;
+    if (mine) mine[1] = n;
+    else list.push([me, n]);
+    list.sort((a, b) => b[1] - a[1]);
+    const top = list.slice(0, 10);
+    if (!top.some((r) => r[0] === me)) return;
+    HS.boards[id3] = top;
+    hsSend(hsPacket(49, [...hsStr(HS_TOPIC + id3), ...new TextEncoder().encode(JSON.stringify(top))]));
+    if (id3 === HS.current) hsShow(id3);
+  }
+  function hsShow(id3) {
+    HS.current = id3;
+    let box = document.getElementById("hs");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "hs";
+      box.style.cssText = "position:fixed;right:14px;top:64px;min-width:170px;padding:10px 14px;border-radius:12px;background:#21152fd9;color:#f6e7c8;font:600 13px/1.5 Fredoka,sans-serif;pointer-events:none;z-index:5;box-shadow:0 3px 10px #0006";
+      document.body.append(box);
+    }
+    const list = HS.boards[id3];
+    box.hidden = !id3;
+    if (!id3) return;
+    box.replaceChildren();
+    const head = document.createElement("div");
+    head.textContent = "ONLINE TOP 10";
+    head.style.cssText = "font:20px Bangers,sans-serif;letter-spacing:1px;color:#ffcf5a";
+    box.append(head);
+    if (!list || !list.length) {
+      const empty = document.createElement("div");
+      empty.textContent = HS.up ? "No scores yet. Be the first!" : "Connecting…";
+      box.append(empty);
+      return;
+    }
+    list.forEach(([name, n], k) => {
+      const row = document.createElement("div");
+      row.textContent = k + 1 + ". " + name + "  ·  " + (Number.isInteger(n) ? n : n.toFixed(2));
+      if (name === hsName()) row.style.color = "#57e9ca";
+      box.append(row);
+    });
+  }
+  function record(id3, n) {
+    let best2 = n;
+    try {
+      best2 = Math.max(n, Number(localStorage.getItem("spur." + id3)) || 0);
+      if (best2 === n && n > 0) localStorage.setItem("spur." + id3, String(n));
+    } catch {
+    }
+    hsConnect();
+    if (HS.current !== id3) hsShow(id3);
+    hsSubmit(id3, n);
+    return best2;
+  }
+  function bounce(b, x, y, r, push = 0, rest = 0.94) {
+    let dx = b.x - x, dy = b.y - y, d = dist(dx, dy);
+    if (d >= r || !d) return false;
+    dx /= d;
+    dy /= d;
+    b.x = x + dx * r;
+    b.y = y + dy * r;
+    let v = b.vx * dx + b.vy * dy;
+    if (v < 0 || push) {
+      let j = push - (1 + rest) * Math.min(0, v);
+      b.vx += dx * j;
+      b.vy += dy * j;
+      return true;
+    }
+    return false;
+  }
+  function segment(b, x, y, u, v, r, kick = 0) {
+    let a = u - x, h = v - y, t = clamp(((b.x - x) * a + (b.y - y) * h) / (a * a + h * h || 1), 0, 1);
+    return bounce(b, x + t * a, y + t * h, r, kick);
+  }
+
+  // live.js
+  var bridge = parent;
+  var tex = document.createElement("canvas");
+  var g = tex.getContext("2d", { willReadFrequently: true });
+  var id;
+  var seat;
+  var looks;
+  var last = "";
+  var time = 0;
+  var crops = {
+    chess: [220, 20, 560, 560],
+    pool: [50, 41, 900, 500],
+    football: [50, 41, 900, 500],
+    hockey: [50, 41, 900, 500],
+    darts: [207, 7, 586, 586],
+    clock: [207, 7, 586, 586],
+    pin: [245, 0, 520, 600],
+    claw: [66, 15, 868, 566],
+    wheel: [195, 0, 630, 600],
+    rush: [202, 0, 596, 600],
+    drill: [57, 0, 886, 600]
+  };
+  function startStage(key2, player, dyes) {
+    id = key2;
+    seat = player;
+    looks = dyes;
+    last = "";
+    time = 0;
+    bridge.spurPixels = null;
+    bridge.spurProjection = "";
+    if (id === "music") publish({});
+  }
+  function pressTrack(index) {
+    if (id === "music") publish({ track: index, press: performance.now() });
+  }
+  function stopStage() {
+    id = "";
+    bridge.spurState = "";
+    bridge.spurPixels = null;
+  }
+  function publish(s2) {
+    bridge.spurState = JSON.stringify(
+      { id, seat, looks, s: s2, keys: [...keys] },
+      (name, value) => typeof value === "number" ? Math.round(value * 1e4) / 1e4 : value
+    );
+  }
+  function pointer(event, s2) {
+    if (id === "chess" && s2.promote) return [-1, -1];
+    const input = bridge.spurProjection;
+    if (!input) return [-1, -1];
+    const [x0, y0, xx, xy, yx, yy, markers, wx = 1, wy = 1] = JSON.parse(input);
+    const a = event.clientX / innerWidth - x0, b = event.clientY / innerHeight - y0;
+    const det = xx * yy - xy * yx;
+    if (Math.abs(det) < 1e-5) return [-1, -1];
+    let u = (a * yy - b * yx) / det, v = (b * xx - a * xy) / det;
+    const divisor = 1 + u * (1 / wx - 1) + v * (1 / wy - 1);
+    u /= wx * divisor;
+    v /= wy * divisor;
+    if (id === "chess" && markers) {
+      const hit = markers.find(
+        ([x2, y2]) => Math.hypot((a - x2) / Math.hypot(xx, xy), (b - y2) / Math.hypot(yx, yy)) < 0.054
+      );
+      if (hit) {
+        u = hit[2];
+        v = hit[3];
+      }
+    }
+    let [x, y, w, h] = crops[id] || [0, 0, 1e3, 600];
+    return [x + u * w, y + v * h];
+  }
+  function shade(x, y, r, center, edge) {
+    const falloff = c.createRadialGradient(x, y, 0, x, y, r);
+    falloff.addColorStop(0, center);
+    falloff.addColorStop(1, edge);
+    return falloff;
+  }
+  var fieldCache;
+  function surface(s2, game3) {
+    if (id === "chess") {
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) {
+          let x = 220 + 70 * i, y = 20 + 70 * j, k = "abcdefgh"[i] + (8 - j);
+          const dark = (i + j) % 2;
+          const moved = s2.last?.from === k || s2.last?.to === k;
+          box(
+            x,
+            y,
+            71,
+            71,
+            s2.sel === k ? gold : moved ? dark ? "#a48b43" : "#f6d073" : dark ? "#205648" : "#f8d59e"
+          );
+          for (let l = 0; l < 9; l++) {
+            const dy = (l * 17 + i * 11 + j * 19) % 65;
+            line(x + 3, y + dy + 2, x + 66, y + dy + 3, "#542a1112", 1 + l % 3);
+          }
+          box(x + 1, y + 1, 68, 68, "", 1, "#371d1226", 2);
+          if (s2.board[j][i]) dot(x + 35, y + 37, 34, shade(x + 35, y + 37, 34, "#1c1027aa", "#1c102700"));
+          if (moved || s2.sel === k) box(x + 2, y + 2, 66, 66, "", 3, s2.sel === k ? paper : gold, 4);
+          if (s2.legal.some((m) => m.to === k)) dot(x + 35, y + 35, s2.board[j][i] ? 30 : 11, mint, "#d26524", 4);
+        }
+    } else if (id === "pool") {
+      box(49, 40, 902, 502, shade(500, 291, 527, "#148b67", "#064c40"));
+      box(54, 45, 892, 492, "", 14, "#022c2844", 10);
+      line(264, 55, 264, 527, "#ffffff40", 2);
+      dot(264, 291, 4, "#fff5ceaa");
+      dot(737, 291, 4, "#fff5ceaa");
+      for (let x of [50, 500, 950])
+        for (let y of [41, 541]) {
+          dot(x, y, 31, "#af7941");
+          dot(x, y, 28, shade(x, y, 29, "#080c19", "#1c1720"), "#291928", 3);
+        }
+      for (const b of s2.balls)
+        if (!b.gone) {
+          dot(b.x + 3, b.y + 5, 18, shade(b.x + 3, b.y + 5, 18, "#071522ed", "#07152200"));
+        }
+      drawGuide(s2);
+      if (s2.place && !(s2.ai && s2.turn === 1)) text("CLICK THE TABLE TO PLACE THE CUE BALL", 500, 291, 34, "#fffae5aa", "Bangers");
+    } else if (id === "football" || id === "hockey") {
+      const ice = id === "hockey", edge = ice ? "#2a79ac" : paper;
+      if (fieldCache?.id === id) c.drawImage(fieldCache, 50, 41);
+      else {
+        box(48, 40, 904, 504, ice ? shade(500, 291, 530, "#f3ffff", "#8ed8eb") : "#1b754e");
+        if (ice) {
+          for (let x = 58; x < 950; x += 14) for (let y = 46; y < 540; y += 14) dot(x, y, 1.4, "#13456855");
+          for (const x of [255, 745]) {
+            line(x, 41, x, 541, "#3069b180", 6);
+            for (const y of [159, 423]) {
+              dot(x, y, 53, "", "#ed585488", 4);
+              dot(x, y, 8, "#ed5854");
+            }
+          }
+          dot(500, 291, 18, "#2a79ac");
+        } else {
+          for (let x = 50; x < 950; x += 180) box(x, 41, 90, 500, "#aeffb31c");
+          box(61, 52, 878, 478, "", 4, "#fff1ccbb", 4);
+          dot(500, 291, 7, paper);
+        }
+        line(500, 40, 500, 541, edge, 5);
+        dot(500, 291, 80, "", edge, 4);
+        for (let i = 0; i < 2; i++) {
+          box(i ? 929 : 46, 213, 25, 156, ink, 4, i ? gold : mint, 4);
+          box(i ? 816 : 50, 173, 134, 236, "", edge, 4);
+        }
+        fieldCache = document.createElement("canvas");
+        fieldCache.width = 900;
+        fieldCache.height = 500;
+        fieldCache.id = id;
+        fieldCache.getContext("2d").drawImage(board, 50, 41, 900, 500, 0, 0, 900, 500);
+      }
+      const puck = s2.b;
+      if (ice)
+        for (const striker of s2.p)
+          dot(
+            striker.x + 3,
+            striker.y + 7,
+            53,
+            shade(striker.x + 3, striker.y + 7, 53, "#07396eaa", "#07396e00")
+          );
+      const length = Math.hypot(puck.vx, puck.vy);
+      if (length > 160) {
+        c.save();
+        c.translate(puck.x, puck.y);
+        c.rotate(Math.atan2(puck.vy, puck.vx));
+        let width = Math.min(100, length * 0.12);
+        const trail = c.createLinearGradient(-width, 0, 0, 0);
+        trail.addColorStop(0, "#ffffff00");
+        trail.addColorStop(1, ice ? "#21a0cc9e" : "#fffea2af");
+        line(-width, 0, 0, 0, trail, ice ? 21 : 13);
+        c.restore();
+      }
+      dot(puck.x + 2, puck.y + 5, 24, shade(puck.x + 2, puck.y + 5, 24, "#0e122cce", "#0e122c00"));
+    } else {
+      game3.draw(s2);
+      if (id === "rush" || id === "drill") {
+        const [x, y, w, h] = crops[id];
+        box(x + 3, y + 3, w - 6, h - 6, "", 17, ink, 11);
+        box(x + 8, y + 8, w - 16, h - 16, "", 12, gold, 4);
+      }
+    }
+  }
+  function renderStage(s2, game3, now) {
+    if (!id) return true;
+    if (id === "music") return true;
+    publish(s2);
+    const crop = crops[id];
+    if (!crop) {
+      if (game3) game3.draw(s2);
+      return true;
+    }
+    const signature = id === "chess" ? [s2.moves.length, s2.sel].join("/") : id === "pool" ? s2.roll ? null : JSON.stringify([s2.pull, s2.balls.map((b) => [b.x, b.y, b.gone])]) : null;
+    if (signature !== null && last === signature || bridge.spurPixels || now - time < 30) return true;
+    last = signature;
+    time = now;
+    surface(s2, game3);
+    const [x, y, w, h] = crop;
+    const W = id === "chess" ? 768 : ["pin", "rush"].includes(id) ? 512 : 576, H = Math.round(W * h / w);
+    if (tex.width !== W || tex.height !== H) {
+      tex.width = W;
+      tex.height = H;
+    }
+    g.clearRect(0, 0, W, H);
+    g.drawImage(board, x, y, w, h, 0, 0, W, H);
+    bridge.spurW = W;
+    bridge.spurH = H;
+    bridge.spurPixels = new Uint8Array(g.getImageData(0, 0, W, H).data.buffer);
+    return true;
+  }
+  function wheelFace() {
+    const values = [10, 20, 5, 50, 15, 0, 40, 5, 80, 10, 20, 100];
+    for (let j = 0; j < 12; j++) {
+      c.save();
+      c.translate(500, 300);
+      c.rotate(j * tau / 12);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.arc(0, 0, 273, -tau / 24, tau / 24);
+      c.closePath();
+      const segment2 = c.createLinearGradient(44, 0, 275, 0);
+      segment2.addColorStop(0, ["#278575", "#bd4759", "#d77c39", "#4061ae"][j % 4]);
+      segment2.addColorStop(0.8, [mint, red, gold, "#70a6ed"][j % 4]);
+      segment2.addColorStop(1, paper);
+      c.fillStyle = segment2;
+      c.fill();
+      c.strokeStyle = ink;
+      c.lineWidth = 5;
+      c.stroke();
+      dot(254, 0, 7, paper, ink, 2);
+      text(values[j], 209, 1, 39, ink, "Bangers");
+      c.restore();
+    }
+    dot(500, 300, 278, "", gold, 12);
+    dot(500, 300, 50, ink, paper, 4);
+    text("\u2605", 500, 300, 46, gold, "serif");
+  }
+
   // node_modules/chess.js/dist/esm/chess.js
   function rootNode(comment) {
     return comment !== null ? { comment, variations: [] } : { variations: [] };
@@ -3455,294 +3978,6 @@
     }
   };
 
-  // art.js
-  var $ = (s2) => document.querySelector(s2);
-  var board = $("#board");
-  var c = board.getContext("2d");
-  var tau = 2 * Math.PI;
-  var clamp = (n, a, b) => Math.max(a, Math.min(n, b));
-  var dist = (x, y) => Math.hypot(x, y);
-  var gold = "#ffc54b";
-  var mint = "#57e9ca";
-  var paper = "#fff1cc";
-  var ink = "#21172c";
-  var red = "#ff655e";
-  var blue = "#6daeff";
-  function box(x, y, w, h, color, r = 0, stroke = "", lw = 2) {
-    c.beginPath();
-    c.roundRect(x, y, w, h, r);
-    paint(color, stroke, lw);
-  }
-  function dot(x, y, r, color, stroke = "", lw = 2) {
-    c.beginPath();
-    c.arc(x, y, r, 0, tau);
-    paint(color, stroke, lw);
-  }
-  function paint(color, stroke, lw) {
-    if (color) {
-      c.fillStyle = color;
-      c.fill();
-    }
-    if (stroke) {
-      c.lineWidth = lw;
-      c.strokeStyle = stroke;
-      c.stroke();
-    }
-  }
-  function line(x, y, a, b, color, w = 3) {
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(a, b);
-    c.lineWidth = w;
-    c.lineCap = "round";
-    c.strokeStyle = color;
-    c.stroke();
-  }
-  function text(t, x, y, size = 24, color = paper, font = "Fredoka", align = "center") {
-    c.fillStyle = color;
-    c.textAlign = align;
-    c.textBaseline = "middle";
-    c.font = size + "px " + font;
-    c.fillText(t, x, y);
-  }
-  function ball(x, y, r, col) {
-    const g2 = c.createRadialGradient(x - r * 0.35, y - r * 0.42, 0, x, y, r);
-    g2.addColorStop(0, "white");
-    g2.addColorStop(0.26, col);
-    g2.addColorStop(0.72, col);
-    g2.addColorStop(1, "#291934");
-    dot(x, y + 3, r, "#140f2077");
-    dot(x, y, r, g2, ink, 1);
-  }
-  function table(color) {
-    box(14, 15, 972, 570, "#170f20", 42);
-    box(16, 7, 968, 568, "#783728", 42, gold, 5);
-    box(31, 21, 938, 540, "#321f30", 31);
-    box(47, 37, 906, 508, color, 23, "#0c1826", 5);
-    for (let i = 1; i < 8; i++) for (let y of [26, 556]) dot(50 + i * 112.5, y, 4, "#ffe5a0");
-  }
-  var keys = /* @__PURE__ */ new Set();
-  function axis(a, b, k = keys) {
-    return +k.has(b) - k.has(a);
-  }
-  var ac;
-  function audioUnlock() {
-    try {
-      ac ??= new AudioContext();
-      if (ac.state === "suspended") ac.resume();
-    } catch {
-    }
-  }
-  var silent = false;
-  var noiseBuf;
-  var knockAt = 0;
-  function knock(f = 2600, d = 0.04, vol = 0.2, q = 3) {
-    if (silent || !ac || $("#sound").dataset.mute) return;
-    if (ac.currentTime - knockAt < 0.012) return;
-    knockAt = ac.currentTime;
-    if (!noiseBuf) {
-      noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.25 | 0, ac.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
-    }
-    const src = ac.createBufferSource(), bp = ac.createBiquadFilter(), v = ac.createGain();
-    src.buffer = noiseBuf;
-    bp.type = "bandpass";
-    bp.frequency.value = f;
-    bp.Q.value = q;
-    v.gain.setValueAtTime(clamp(vol, 0.01, 0.8), ac.currentTime);
-    v.gain.exponentialRampToValueAtTime(1e-3, ac.currentTime + d);
-    src.connect(bp).connect(v).connect(ac.destination);
-    src.start(0, Math.random() * 0.15);
-    src.stop(ac.currentTime + d + 0.02);
-  }
-  function beep(f = 370, d = 0.055, type = "sine") {
-    if (silent || !ac || $("#sound").dataset.mute) return;
-    let o = ac.createOscillator(), v = ac.createGain();
-    o.type = type;
-    o.frequency.value = f;
-    v.gain.setValueAtTime(0.085, ac.currentTime);
-    v.gain.exponentialRampToValueAtTime(1e-3, ac.currentTime + d);
-    o.connect(v).connect(ac.destination);
-    o.start();
-    o.stop(ac.currentTime + d);
-  }
-  // Online high scores (Oliver 19.12.): one retained MQTT message per game on the public broker
-  // the co-op lobby already uses. Top 10 [name, score]; higher is better for every board.
-  var HS = { ws: null, buf: new Uint8Array(0), boards: {}, loaded: {}, pending: {}, current: "", up: false, wait: 0, ping: 0 };
-  var HS_TOPIC = "crudecrew/hs1/";
-  function hsStr(t) {
-    const b = new TextEncoder().encode(t);
-    return [b.length >> 8, b.length & 255, ...b];
-  }
-  function hsPacket(head, body) {
-    const len = [];
-    let n = body.length;
-    do {
-      let d = n & 127;
-      n >>= 7;
-      len.push(n ? d | 128 : d);
-    } while (n);
-    return new Uint8Array([head, ...len, ...body]);
-  }
-  function hsSend(p) {
-    if (HS.ws && HS.ws.readyState === 1) HS.ws.send(p);
-  }
-  function hsConnect() {
-    if (HS.ws || typeof WebSocket === "undefined") return;
-    let ws;
-    try {
-      ws = new WebSocket("wss://broker.emqx.io:8084/mqtt", ["mqtt"]);
-    } catch {
-      return;
-    }
-    HS.ws = ws;
-    ws.binaryType = "arraybuffer";
-    ws.onopen = () => {
-      const id = "ccspur" + Math.random().toString(36).slice(2, 12);
-      hsSend(hsPacket(16, [0, 4, 77, 81, 84, 84, 4, 2, 0, 60, ...hsStr(id)]));
-      hsSend(hsPacket(130, [0, 1, ...hsStr(HS_TOPIC + "#"), 0]));
-      HS.up = true;
-      HS.wait = 0;
-      clearInterval(HS.ping);
-      HS.ping = setInterval(() => hsSend(new Uint8Array([192, 0])), 45e3);
-      // No retained message within a few seconds = that board is still empty.
-      setTimeout(() => {
-        for (const g in HS.pending) {
-          HS.loaded[g] = true;
-          hsSubmit(g, HS.pending[g]);
-        }
-        if (HS.current) hsShow(HS.current);
-      }, 5e3);
-    };
-    ws.onmessage = (e) => {
-      const add = new Uint8Array(e.data), all = new Uint8Array(HS.buf.length + add.length);
-      all.set(HS.buf);
-      all.set(add, HS.buf.length);
-      let at = 0;
-      while (at + 2 <= all.length) {
-        let len = 0, mul = 1, i = at + 1, byte;
-        do {
-          byte = all[i++];
-          len += (byte & 127) * mul;
-          mul *= 128;
-        } while (byte & 128 && i < all.length);
-        if (byte & 128 || i + len > all.length) break;
-        const first = all[at], type = first >> 4, body = all.subarray(i, i + len);
-        at = i + len;
-        if (type !== 3 || body.length < 2) continue;
-        const tl = body[0] << 8 | body[1], topic = new TextDecoder().decode(body.subarray(2, 2 + tl));
-        const skip = first >> 1 & 3 ? 2 : 0;
-        try {
-          const list = JSON.parse(new TextDecoder().decode(body.subarray(2 + tl + skip)));
-          const game3 = topic.slice(HS_TOPIC.length);
-          if (Array.isArray(list) && /^[\w.]{1,20}$/.test(game3))
-            HS.boards[game3] = list.filter((r) => Array.isArray(r) && typeof r[0] === "string" && Number.isFinite(r[1])).slice(0, 10).map((r) => [r[0].slice(0, 16), +r[1]]);
-          HS.loaded[game3] = true;
-          if (HS.pending[game3]) hsSubmit(game3, HS.pending[game3]);
-          if (game3 === HS.current) hsShow(HS.current);
-        } catch {
-        }
-      }
-      HS.buf = all.slice(at);
-    };
-    ws.onclose = ws.onerror = () => {
-      if (HS.ws !== ws) return;
-      HS.ws = null;
-      HS.up = false;
-      HS.buf = new Uint8Array(0);
-      clearInterval(HS.ping);
-      HS.wait = Math.min(6e4, (HS.wait || 2500) * 2);
-      setTimeout(hsConnect, HS.wait);
-    };
-  }
-  function hsName() {
-    const n = String(parent.spurName || "").trim().slice(0, 16);
-    return n || "Oilman";
-  }
-  function hsSubmit(id3, n) {
-    if (!(n > 0) || !Number.isFinite(n)) return;
-    hsConnect();
-    if (!HS.loaded[id3] || !HS.up) {
-      HS.pending[id3] = Math.max(n, HS.pending[id3] || 0);
-      return;
-    }
-    delete HS.pending[id3];
-    const me = hsName(), list = (HS.boards[id3] || []).slice();
-    const mine = list.find((r) => r[0] === me);
-    if (mine && mine[1] >= n) return;
-    if (mine) mine[1] = n;
-    else list.push([me, n]);
-    list.sort((a, b) => b[1] - a[1]);
-    const top = list.slice(0, 10);
-    if (!top.some((r) => r[0] === me)) return;
-    HS.boards[id3] = top;
-    hsSend(hsPacket(49, [...hsStr(HS_TOPIC + id3), ...new TextEncoder().encode(JSON.stringify(top))]));
-    if (id3 === HS.current) hsShow(id3);
-  }
-  function hsShow(id3) {
-    HS.current = id3;
-    let box = document.getElementById("hs");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "hs";
-      box.style.cssText = "position:fixed;right:14px;top:64px;min-width:170px;padding:10px 14px;border-radius:12px;background:#21152fd9;color:#f6e7c8;font:600 13px/1.5 Fredoka,sans-serif;pointer-events:none;z-index:5;box-shadow:0 3px 10px #0006";
-      document.body.append(box);
-    }
-    const list = HS.boards[id3];
-    box.hidden = !id3;
-    if (!id3) return;
-    box.replaceChildren();
-    const head = document.createElement("div");
-    head.textContent = "ONLINE TOP 10";
-    head.style.cssText = "font:20px Bangers,sans-serif;letter-spacing:1px;color:#ffcf5a";
-    box.append(head);
-    if (!list || !list.length) {
-      const empty = document.createElement("div");
-      empty.textContent = HS.up ? "No scores yet. Be the first!" : "Connecting…";
-      box.append(empty);
-      return;
-    }
-    list.forEach(([name, n], k) => {
-      const row = document.createElement("div");
-      row.textContent = k + 1 + ". " + name + "  ·  " + (Number.isInteger(n) ? n : n.toFixed(2));
-      if (name === hsName()) row.style.color = "#57e9ca";
-      box.append(row);
-    });
-  }
-  function record(id3, n) {
-    let best2 = n;
-    try {
-      best2 = Math.max(n, Number(localStorage.getItem("spur." + id3)) || 0);
-      if (best2 === n && n > 0) localStorage.setItem("spur." + id3, String(n));
-    } catch {
-    }
-    hsConnect();
-    if (HS.current !== id3) hsShow(id3);
-    hsSubmit(id3, n);
-    return best2;
-  }
-  function bounce(b, x, y, r, push = 0, rest = 0.94) {
-    let dx = b.x - x, dy = b.y - y, d = dist(dx, dy);
-    if (d >= r || !d) return false;
-    dx /= d;
-    dy /= d;
-    b.x = x + dx * r;
-    b.y = y + dy * r;
-    let v = b.vx * dx + b.vy * dy;
-    if (v < 0 || push) {
-      let j = push - (1 + rest) * Math.min(0, v);
-      b.vx += dx * j;
-      b.vy += dy * j;
-      return true;
-    }
-    return false;
-  }
-  function segment(b, x, y, u, v, r, kick = 0) {
-    let a = u - x, h = v - y, t = clamp(((b.x - x) * a + (b.y - y) * h) / (a * a + h * h || 1), 0, 1);
-    return bounce(b, x + t * a, y + t * h, r, kick);
-  }
-
   // tables.js
   var nums = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
   function dartAt(x, y) {
@@ -3850,8 +4085,7 @@
     },
     draw(s2) {
       face();
-      if (s2.bounty) highlightTarget(s2);
-      for (let i = 0; !s2.bounty && i < 2; i++) {
+      for (let i = 0; i < 2; i++) {
         let x = i ? 894 : 105;
         text("PLAYER " + (i + 1), x, 195, 27, i ? gold : mint, "Bangers");
         text(s2.points[i], x, 254, 64, i ? gold : mint, "Bangers");
@@ -3928,7 +4162,6 @@
     return x > 64 && x < 936 && y > 54 && y < 528 && !s2.balls.some((o) => o !== ignore && !o.gone && dist(o.x - x, o.y - y) < 27) && !pockets.some(([px, py]) => dist(px - x, py - y) < 34);
   }
   function settle(s2) {
-    if (s2.trick) return settleTrick(s2);
     const t = s2.turn;
     let note = "";
     if (s2.shots === 1 && s2.pots.includes(8)) {
@@ -4014,7 +4247,6 @@
       if (pockets.some(([x, y]) => dist(b.x - x, b.y - y) < (x === 500 ? 25 : 28))) {
         b.gone = true;
         b.vx = b.vy = 0;
-        if (s2.trick && b.n) s2.sunkAt = pockets.findIndex(([x, y]) => dist(b.x - x, b.y - y) < 30);
         if (!b.n) s2.white = true;
         else s2.pots.push(b.n);
         knock(170, 0.22, 0.5, 1.2);
@@ -4113,7 +4345,6 @@
     draw(s2) {
       table("#12785f");
       for (let [x, y] of pockets) dot(x, y, 24, "#0e1221", "#48262b", 4);
-      if (s2.trick) markPocket(s2);
       for (let b of s2.balls) {
         if (b.gone) continue;
         let col = colors[b.n > 8 ? b.n - 8 : b.n];
@@ -4374,361 +4605,6 @@
       for (let type of ["down", "up"]) (around ? clockDarts : darts).event(s2, { type, x, y });
     }
   }
-  var tour = [20, 6, 3, 11, 18, 15, 16, 12, 0];
-  var goalName = (n) => n || "bullseye";
-  function highlightTarget(s2) {
-    if (s2.done) return;
-    const n = tour[s2.round];
-    if (!n) {
-      dot(500, 300, 24, "#ffd84748", gold, 4);
-      return;
-    }
-    const a = nums.indexOf(n) * tau / 20 - tau / 4;
-    c.beginPath();
-    c.arc(500, 300, 242, a - tau / 40, a + tau / 40);
-    c.arc(500, 300, 24, a + tau / 40, a - tau / 40, true);
-    c.closePath();
-    c.fillStyle = "#ffcb223f";
-    c.fill();
-    c.lineWidth = 4;
-    c.strokeStyle = gold;
-    c.stroke();
-  }
-  var bounty = {
-    ...darts,
-    name: "Nine Targets",
-    tip: "Hit the gold target. A hit gives 10 points, the narrower rings 20 or 30. A streak multiplies points up to 3×.",
-    init: () => ({ ...darts.init(), bounty: true, round: 0, total: 0, combo: 0, hits: 0, msg: "Aim at 20. The last throw goes to the bullseye." }),
-    event(s2, e) {
-      if (s2.done) return;
-      if (e.type !== "up" || !s2.aim) return darts.event(s2, e);
-      const [x, y] = impact(s2), r = dist(x - 500, y - 300), value = dartAt(x, y);
-      const factor = r > 229 ? 2 : r >= 140 && r <= 153 ? 3 : 1;
-      const goal = tour[s2.round];
-      const hit = goal ? r >= 23 && value === goal * factor : r < 23;
-      s2.aim = s2.sight = null;
-      s2.round++;
-      s2.combo = hit ? Math.min(s2.combo + 1, 3) : 0;
-      if (hit) s2.hits++;
-      const add = s2.combo * (goal ? 10 * factor : value);
-      s2.total += add;
-      s2.marks = [[x, y, add, 0]];
-      beep(hit ? 470 + 105 * s2.combo : 134, 0.13);
-      const feedback = hit ? "+" + add + " pts · streak ×" + s2.combo : y === 650 ? "Weak throw" : value ? "Off target " + goalName(goal) : "Missed the board";
-      s2.msg = feedback;
-      if (s2.round === tour.length) {
-        const best2 = record("tour9." + (s2.easy ? "easy" : "hard"), s2.total);
-        s2.done = s2.hits + "/9 hits · " + s2.total + " pts · best " + best2;
-      }
-    },
-    score: (s2) => s2.done ? s2.total + " b." : "Throw " + (s2.round + 1) + "/9 \xB7 Traf " + goalName(tour[s2.round]) + " \xB7 " + s2.total + " b."
-  };
-  var drills = [
-    [1, 500, 165, 0, 205],
-    [5, 780, 425, 0.1, 208],
-    [0, 235, 156, -0.19, 213],
-    [4, 500, 361, 0.29, 220],
-    [2, 711, 195, 0.39, 235],
-    [3, 317, 375, -0.51, 240]
-  ];
-  function resetTrick(s2) {
-    const [index, x, y, cut, length] = drills[s2.round];
-    const [px, py] = pockets[index];
-    const a = Math.atan2(py - y, px - x);
-    s2.pocket = index;
-    s2.sunkAt = -1;
-    s2.balls = rack();
-    for (const b of s2.balls) {
-      b.gone = b.n !== 0 && b.n !== s2.round + 1;
-      if (!b.n) {
-        b.x = x - 26 * Math.cos(a) - length * Math.cos(a + cut);
-        b.y = y - 26 * Math.sin(a) - length * Math.sin(a + cut);
-      } else if (!b.gone) Object.assign(b, { x, y });
-    }
-  }
-  function markPocket(s2) {
-    const [x, y] = pockets[s2.pocket];
-    dot(x, y, 34, "#ffd84132", gold, 6);
-    const dx = x === 500 ? 0 : x < 500 ? 1 : -1, dy = y < 291 ? 1 : -1;
-    const ax = x + dx * 44, ay = y + dy * 44;
-    for (const sign of [-1, 1]) line(ax, ay, ax + dx * 14 + dy * sign * 12, ay + dy * 14 - dx * sign * 12, gold, 5);
-  }
-  function settleTrick(s2) {
-    s2.roll = false;
-    const success = !s2.white && s2.sunkAt === s2.pocket;
-    const gain = success ? s2.retry ? 1 : 2 : 0;
-    s2.total += gain;
-    s2.msg = s2.white ? "Foul · cue ball in the pocket" : success ? "Perfect shot! +" + gain + " \u2605" : s2.sunkAt >= 0 ? "Wrong pocket" : s2.first == null ? "Cue ball missed" : "Ball stayed on the table";
-    if (success || s2.retry) {
-      s2.retry = false;
-      if (++s2.round === drills.length) {
-        const best2 = record("trick6", s2.total);
-        s2.done = s2.total + "/12 ★ · best " + best2;
-        return;
-      }
-    } else {
-      s2.retry = true;
-      s2.msg += " · one more try";
-    }
-    s2.delay = 0.77;
-  }
-  var trickShots = {
-    ...pool,
-    name: "Six Pockets",
-    tip: "Drag back from the cue ball. Hit the gold pocket on the first try for 2 ★, on the second for 1 ★.",
-    init() {
-      const s2 = { ...pool.init(), trick: true, total: 0, round: 0, retry: false, msg: "Start straight into the top middle pocket." };
-      resetTrick(s2);
-      return s2;
-    },
-    event(s2, e) {
-      if (!s2.delay && !s2.done) pool.event(s2, e);
-    },
-    tick(s2, dt) {
-      if (s2.done) return;
-      if (s2.delay) {
-        s2.delay = Math.max(0, s2.delay - dt);
-        if (!s2.delay) resetTrick(s2);
-      } else pool.tick(s2, dt);
-    },
-    score: (s2) => "Jamka " + Math.min(6, s2.round + 1) + "/6 · Try " + (s2.retry ? 2 : 1) + "/2 \xB7 " + s2.total + " \u2605"
-  };
-
-  // live.js
-  var bridge = parent;
-  var tex = document.createElement("canvas");
-  var g = tex.getContext("2d", { willReadFrequently: true });
-  var id;
-  var seat;
-  var looks;
-  var last = "";
-  var time = 0;
-  var crops = {
-    chess: [220, 20, 560, 560],
-    pool: [50, 41, 900, 500],
-    football: [50, 41, 900, 500],
-    hockey: [50, 41, 900, 500],
-    darts: [207, 7, 586, 586],
-    clock: [207, 7, 586, 586],
-    pin: [245, 0, 520, 600],
-    claw: [66, 15, 868, 566],
-    wheel: [195, 0, 630, 600],
-    rush: [202, 0, 596, 600],
-    drill: [57, 0, 886, 600]
-  };
-  function startStage(key2, player, dyes) {
-    id = key2;
-    seat = player;
-    looks = dyes;
-    last = "";
-    time = 0;
-    bridge.spurPixels = null;
-    bridge.spurProjection = "";
-    if (id === "music") publish({});
-  }
-  function pressTrack(index) {
-    if (id === "music") publish({ track: index, press: performance.now() });
-  }
-  function stopStage() {
-    id = "";
-    bridge.spurState = "";
-    bridge.spurPixels = null;
-  }
-  function publish(s2) {
-    bridge.spurState = JSON.stringify(
-      { id, seat, looks, s: s2, keys: [...keys] },
-      (name, value) => typeof value === "number" ? Math.round(value * 1e4) / 1e4 : value
-    );
-  }
-  function pointer(event, s2) {
-    if (id === "chess" && s2.promote) return [-1, -1];
-    const input = bridge.spurProjection;
-    if (!input) return [-1, -1];
-    const [x0, y0, xx, xy, yx, yy, markers, wx = 1, wy = 1] = JSON.parse(input);
-    const a = event.clientX / innerWidth - x0, b = event.clientY / innerHeight - y0;
-    const det = xx * yy - xy * yx;
-    if (Math.abs(det) < 1e-5) return [-1, -1];
-    let u = (a * yy - b * yx) / det, v = (b * xx - a * xy) / det;
-    const divisor = 1 + u * (1 / wx - 1) + v * (1 / wy - 1);
-    u /= wx * divisor;
-    v /= wy * divisor;
-    if (id === "chess" && markers) {
-      const hit = markers.find(
-        ([x2, y2]) => Math.hypot((a - x2) / Math.hypot(xx, xy), (b - y2) / Math.hypot(yx, yy)) < 0.054
-      );
-      if (hit) {
-        u = hit[2];
-        v = hit[3];
-      }
-    }
-    let [x, y, w, h] = crops[id] || [0, 0, 1e3, 600];
-    return [x + u * w, y + v * h];
-  }
-  function shade(x, y, r, center, edge) {
-    const falloff = c.createRadialGradient(x, y, 0, x, y, r);
-    falloff.addColorStop(0, center);
-    falloff.addColorStop(1, edge);
-    return falloff;
-  }
-  var fieldCache;
-  function surface(s2, game3) {
-    if (id === "chess") {
-      for (let i = 0; i < 8; i++)
-        for (let j = 0; j < 8; j++) {
-          let x = 220 + 70 * i, y = 20 + 70 * j, k = "abcdefgh"[i] + (8 - j);
-          const dark = (i + j) % 2;
-          const moved = s2.last?.from === k || s2.last?.to === k;
-          box(
-            x,
-            y,
-            71,
-            71,
-            s2.sel === k ? gold : moved ? dark ? "#a48b43" : "#f6d073" : dark ? "#205648" : "#f8d59e"
-          );
-          for (let l = 0; l < 9; l++) {
-            const dy = (l * 17 + i * 11 + j * 19) % 65;
-            line(x + 3, y + dy + 2, x + 66, y + dy + 3, "#542a1112", 1 + l % 3);
-          }
-          box(x + 1, y + 1, 68, 68, "", 1, "#371d1226", 2);
-          if (s2.board[j][i]) dot(x + 35, y + 37, 34, shade(x + 35, y + 37, 34, "#1c1027aa", "#1c102700"));
-          if (moved || s2.sel === k) box(x + 2, y + 2, 66, 66, "", 3, s2.sel === k ? paper : gold, 4);
-          if (s2.legal.some((m) => m.to === k)) dot(x + 35, y + 35, s2.board[j][i] ? 30 : 11, mint, "#d26524", 4);
-        }
-    } else if (id === "pool") {
-      box(49, 40, 902, 502, shade(500, 291, 527, "#148b67", "#064c40"));
-      box(54, 45, 892, 492, "", 14, "#022c2844", 10);
-      line(264, 55, 264, 527, "#ffffff40", 2);
-      dot(264, 291, 4, "#fff5ceaa");
-      dot(737, 291, 4, "#fff5ceaa");
-      for (let x of [50, 500, 950])
-        for (let y of [41, 541]) {
-          dot(x, y, 31, "#af7941");
-          dot(x, y, 28, shade(x, y, 29, "#080c19", "#1c1720"), "#291928", 3);
-        }
-      if (s2.trick) markPocket(s2);
-      for (const b of s2.balls)
-        if (!b.gone) {
-          dot(b.x + 3, b.y + 5, 18, shade(b.x + 3, b.y + 5, 18, "#071522ed", "#07152200"));
-        }
-      drawGuide(s2);
-      if (s2.place && !(s2.ai && s2.turn === 1)) text("CLICK THE TABLE TO PLACE THE CUE BALL", 500, 291, 34, "#fffae5aa", "Bangers");
-    } else if (id === "football" || id === "hockey") {
-      const ice = id === "hockey", edge = ice ? "#2a79ac" : paper;
-      if (fieldCache?.id === id) c.drawImage(fieldCache, 50, 41);
-      else {
-        box(48, 40, 904, 504, ice ? shade(500, 291, 530, "#f3ffff", "#8ed8eb") : "#1b754e");
-        if (ice) {
-          for (let x = 58; x < 950; x += 14) for (let y = 46; y < 540; y += 14) dot(x, y, 1.4, "#13456855");
-          for (const x of [255, 745]) {
-            line(x, 41, x, 541, "#3069b180", 6);
-            for (const y of [159, 423]) {
-              dot(x, y, 53, "", "#ed585488", 4);
-              dot(x, y, 8, "#ed5854");
-            }
-          }
-          dot(500, 291, 18, "#2a79ac");
-        } else {
-          for (let x = 50; x < 950; x += 180) box(x, 41, 90, 500, "#aeffb31c");
-          box(61, 52, 878, 478, "", 4, "#fff1ccbb", 4);
-          dot(500, 291, 7, paper);
-        }
-        line(500, 40, 500, 541, edge, 5);
-        dot(500, 291, 80, "", edge, 4);
-        for (let i = 0; i < 2; i++) {
-          box(i ? 929 : 46, 213, 25, 156, ink, 4, i ? gold : mint, 4);
-          box(i ? 816 : 50, 173, 134, 236, "", edge, 4);
-        }
-        fieldCache = document.createElement("canvas");
-        fieldCache.width = 900;
-        fieldCache.height = 500;
-        fieldCache.id = id;
-        fieldCache.getContext("2d").drawImage(board, 50, 41, 900, 500, 0, 0, 900, 500);
-      }
-      const puck = s2.b;
-      if (ice)
-        for (const striker of s2.p)
-          dot(
-            striker.x + 3,
-            striker.y + 7,
-            53,
-            shade(striker.x + 3, striker.y + 7, 53, "#07396eaa", "#07396e00")
-          );
-      const length = Math.hypot(puck.vx, puck.vy);
-      if (length > 160) {
-        c.save();
-        c.translate(puck.x, puck.y);
-        c.rotate(Math.atan2(puck.vy, puck.vx));
-        let width = Math.min(100, length * 0.12);
-        const trail = c.createLinearGradient(-width, 0, 0, 0);
-        trail.addColorStop(0, "#ffffff00");
-        trail.addColorStop(1, ice ? "#21a0cc9e" : "#fffea2af");
-        line(-width, 0, 0, 0, trail, ice ? 21 : 13);
-        c.restore();
-      }
-      dot(puck.x + 2, puck.y + 5, 24, shade(puck.x + 2, puck.y + 5, 24, "#0e122cce", "#0e122c00"));
-    } else {
-      game3.draw(s2);
-      if (id === "rush" || id === "drill") {
-        const [x, y, w, h] = crops[id];
-        box(x + 3, y + 3, w - 6, h - 6, "", 17, ink, 11);
-        box(x + 8, y + 8, w - 16, h - 16, "", 12, gold, 4);
-      }
-    }
-  }
-  function renderStage(s2, game3, now) {
-    if (!id) return true;
-    if (id === "music") return true;
-    publish(s2);
-    const crop = crops[id];
-    if (!crop) {
-      if (game3) game3.draw(s2);
-      return true;
-    }
-    const signature = id === "chess" ? [s2.moves.length, s2.sel].join("/") : id === "pool" ? s2.roll ? null : JSON.stringify([s2.pull, s2.balls.map((b) => [b.x, b.y, b.gone])]) : null;
-    if (signature !== null && last === signature || bridge.spurPixels || now - time < 30) return true;
-    last = signature;
-    time = now;
-    surface(s2, game3);
-    const [x, y, w, h] = crop;
-    const W = id === "chess" ? 768 : ["pin", "rush"].includes(id) ? 512 : 576, H = Math.round(W * h / w);
-    if (tex.width !== W || tex.height !== H) {
-      tex.width = W;
-      tex.height = H;
-    }
-    g.clearRect(0, 0, W, H);
-    g.drawImage(board, x, y, w, h, 0, 0, W, H);
-    bridge.spurW = W;
-    bridge.spurH = H;
-    bridge.spurPixels = new Uint8Array(g.getImageData(0, 0, W, H).data.buffer);
-    return true;
-  }
-  function wheelFace() {
-    const values = [10, 20, 5, 50, 15, 0, 40, 5, 80, 10, 20, 100];
-    for (let j = 0; j < 12; j++) {
-      c.save();
-      c.translate(500, 300);
-      c.rotate(j * tau / 12);
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.arc(0, 0, 273, -tau / 24, tau / 24);
-      c.closePath();
-      const segment2 = c.createLinearGradient(44, 0, 275, 0);
-      segment2.addColorStop(0, ["#278575", "#bd4759", "#d77c39", "#4061ae"][j % 4]);
-      segment2.addColorStop(0.8, [mint, red, gold, "#70a6ed"][j % 4]);
-      segment2.addColorStop(1, paper);
-      c.fillStyle = segment2;
-      c.fill();
-      c.strokeStyle = ink;
-      c.lineWidth = 5;
-      c.stroke();
-      dot(254, 0, 7, paper, ink, 2);
-      text(values[j], 209, 1, 39, ink, "Bangers");
-      c.restore();
-    }
-    dot(500, 300, 278, "", gold, 12);
-    dot(500, 300, 50, ink, paper, 4);
-    text("\u2605", 500, 300, 46, gold, "serif");
-  }
 
   // rink.js
   function rink(s2, seat3) {
@@ -4908,7 +4784,11 @@
               const reach = p.strike ? 45 : -58;
               tx = clamp(b.x + ux * reach, 537, 913);
               ty = b.y + uy * reach;
-              if (b.x > 880 && Math.abs(b.y - 291) > 150) ty = b.y + (b.y > 291 ? 40 : -40);
+              if (b.x > 870 && Math.abs(b.y - 291) > 160) {
+                // Puck in a corner: back off so it can roll out instead of pinning it against the boards.
+                tx = 780;
+                ty = 291;
+              }
             }
             if (soccer) {
               tx = p.x;
@@ -5814,8 +5694,6 @@
     }
     if (multi.includes(id2)) {
       let picks = [["Two on one computer", () => start("local")]];
-      if (id2 === "darts" || id2 === "pool")
-        picks.push([id2 === "pool" ? "Solo · Six Pockets" : "Solo · Nine Targets", () => start("challenge")]);
       picks.push(["Against the computer", () => start("ai")]);
       picks.push([
         "With a friend via Co-op",
@@ -5922,11 +5800,6 @@
     ].includes(id2);
     switchCamera(false);
     mode = m;
-    if (m === "challenge") {
-      game2 = id2 === "pool" ? trickShots : bounty;
-      $("#title").textContent = game2.name;
-      $("#tip").textContent = id2 === "darts" ? (easy ? "Click the gold target. " : "Release the mouse in the green band. ") + "Narrower rings give 2× or 3× more, a streak multiplies points up to 3×." : game2.tip;
-    }
     endTime = 0;
     s = game2.init();
     document.body.dataset.game = id2;
@@ -6106,7 +5979,7 @@
     if (!gauge.hidden) {
       const strength = id2 === "pool" ? s.pull ? Math.min(1, Math.hypot(s.pull[0] - s.balls[0].x, s.pull[1] - s.balls[0].y) / 246) : 0 : s.aim ? s.power || 0 : 0;
       gauge.value = strength;
-      if (id2 !== "pool" && !s.bounty) $("#msg").textContent = (s.msg || "") + "  \xB7  " + s.points.join(" / ");
+      if (id2 !== "pool") $("#msg").textContent = (s.msg || "") + "  \xB7  " + s.points.join(" / ");
     }
     if (s.promote && !document.querySelector("#promote")) {
       const menu = document.createElement("div");

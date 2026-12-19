@@ -90,8 +90,8 @@ body {
 	z-index: 1;
 }
 		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.1219202820.icon.png" />
-<link rel="apple-touch-icon" href="index.1219202820.apple-touch-icon.png"/>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.1219210806.icon.png" />
+<link rel="apple-touch-icon" href="index.1219210806.apple-touch-icon.png"/>
 
 
 </head>
@@ -105,18 +105,18 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.1219202820.png" alt="">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.1219210806.png" alt="">
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
 
-		<script src="index.1219202820.js"></script>
+		<script src="index.1219210806.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index.1219202820","experimentalVK":false,"fileSizes":{"index.1219202820.pck":134692696,"index.1219202820.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index.1219210806","experimentalVK":false,"fileSizes":{"index.1219210806.pck":135750344,"index.1219210806.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
-GODOT_CONFIG.mainPack="index.1219202820.pck";
+GODOT_CONFIG.mainPack="index.1219210806.pck";
 (()=>{
-const F=window.fetch.bind(window),MAIN={"raw": 134692696, "gz": [10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 7196913]},HD={"raw": 170102636, "gz": [10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 1890690]},wait=t=>new Promise(r=>setTimeout(r,t));
+const F=window.fetch.bind(window),MAIN={"raw": 135750344, "gz": [10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 7692788]},HD={"raw": 169163972, "gz": [10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 10485760, 1495358]},wait=t=>new Promise(r=>setTimeout(r,t));
 async function get(name,size){
  for(let t=0;;t++){
   try{const r=await F(name);if(!r.ok)throw Error(name+' '+r.status);const a=await r.arrayBuffer();if(a.byteLength!==size)throw Error('Incomplete '+name);return a}
@@ -485,11 +485,31 @@ setInterval(draw,150)
 #ccPeople nav{display:flex;gap:6px}#ccPeople nav button{margin:0;background:#3a4560;color:#fff3d4;border-color:#5b6788;padding:5px 12px}#ccPeople nav button.on{background:#ffbc37;color:#232638;border-color:#1e2232}
 </style>
 <div id="ccGuestHint" hidden></div>
+<div id="ccTankHint" hidden><div class="row"></div><div class="bar"><i></i></div></div>
+<style>
+/* tanker / deposit line: same navy pill + gold keycaps as the in-game key prompts, low on screen */
+#ccTankHint{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);z-index:16;max-width:min(620px,92vw);background:#20283bf2;border:2px solid #131929;border-radius:999px;padding:7px 18px;color:#fff2d6;font:700 15px/1.25 Fredoka,system-ui;text-align:center;pointer-events:none;box-shadow:0 3px #131929}
+#ccTankHint .row{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;align-items:center}
+#ccTankHint kbd{display:inline-block;min-width:1.5em;padding:0 6px;margin-right:5px;border-radius:6px;background:#ffbf43;color:#131929;font:800 14px/1.5 Fredoka,system-ui;box-shadow:0 2px #9a6a10}
+#ccTankHint .bar{height:7px;margin:6px 4px 1px;border-radius:4px;background:#131929}
+#ccTankHint .bar i{display:block;height:100%;width:0;border-radius:4px;background:#55cbb4;transition:width .2s}
+</style>
 <dialog id="ccPeople"><header><h2>Hall of Shame</h2><nav><button data-tab="people" class="on">Characters</button><button data-tab="animals">Animals</button></nav><b></b><button class="x">Close ×</button></header><main></main><footer>Walk up to a character to get their portrait. Open the album with H or at the board at home.</footer></dialog>
 <script>
 (()=>{
 const roster=[[3021, "Donald Rump", "donald-rump", -7, 1, 25, "Ranch", "Nobel Peace Prize, self-awarded. I ended eight wars. Some of them twice."], [3002, "Senator", "senator", 8, 10, 35, "Ranch", "My portfolio goes up three hundred percent every year. Pure luck."], [3003, "Ketamin Mask", "ketamin-mask", -20, 3, 45, "Ranch", "Mars by 2026. Or 2030. Who knows, man."], [3004, "Scam Oltman", "scam-oltman", 16, -6, -20, "Ranch", "Our AI will never be used for killing. Unless the army pays more."], [3005, "Jeff Bozos", "jeff-bozos", -5, -12, 15, "Ranch", "My rocket design was one hundred percent accidental."], [3006, "Tom Crouse", "tom-crouse", 9, -10, 0, "Ranch", "I run in every movie. Five minutes minimum."], [3007, "Leonardo DiCrappio", "leonardo-dicrappio", 79, 93.7, 0, "Crude Creek · north", "I loved them all. Until the twenty-fifth birthday."], [3008, "Kanye East", "kanye-east", 83, 93, 0, "Crude Creek · north", "Imma let you finish, but this is the best oil field of all time."], [3009, "Jetlord Swift", "jetlord-swift", 87, 93.7, 0, "Crude Creek · north", "Flight time: four minutes. Every ex got a song."], [3010, "Vin Petrol", "vin-petrol", 94, 93, 0, "Crude Creek · north", "Gravity is temporary. Family is forever."], [3011, "Fake Paul", "fake-paul", 98, 93.7, 0, "Crude Creek · north", "Undefeated. Against everyone over fifty-five."], [3012, "Mr Feast", "mr-feast", 102, 93, 0, "Crude Creek · north", "I bought this town for one dollar and gave it away."], [3013, "Andrew Bait", "andrew-bait", 106, 93, 0, "Crude Creek · north", "What colour is your Bugatti?"], [3014, "Logan RugPaul", "logan-rugpaul", 114, 93, 0, "Crude Creek · north", "My CryptoZoo animals will hatch any day now. Your money won't."], [3015, "Joe Brogan", "joe-brogan", 118, 93, 0, "Crude Creek · north", "Jamie, pull that up."], [3016, "Chris Shock", "chris-shock", 123, 93, 0, "Crude Creek · north", "Keep my oil's name out your mouth! Wait, that's not my line."], [3019, "Dancing Builder", "stavbar-tanecnik", 128, 93, 0, "Crude Creek · north", "When I build to the beat, even the beams dance."], [3020, "Pear Salesman", "predavac-hrusiek", 136, 93, 0, "Crude Creek · north", "Pear nineteen. Now zero point one millimeters thinner. Nineteen ninety-nine."], [3022, "Mark Stalkerberg", "mark-stalkerberg", 141, 93, 0, "Crude Creek · north", "We value your privacy. That's why we sell it."], [3023, "Sleepy Joe", "sleepy-joe", 144, 93, 0, "Crude Creek · north", "Ice cream lover. Awake since never."], [3024, "Bomb Tech", "pyrotechnik", 151, 93, 0, "Crude Creek · north", "Windows Update, one of four hundred eighty-seven. Do not turn off your oil."], [3028, "Barack Obama", "barack-obama", 155, 93, 0, "Crude Creek · north", "Yes, we can dig it."], [3029, "Moon Sweeper", "mesacny-upratovac", 79, 107, 180, "Crude Creek · south", "I swept all the way to the Moon. There's more dust here."], [3030, "Snoop Frog", "snoop-frog", 83, 107, 180, "Crude Creek · south", "Croak. Easy, bro. The oil ain't running away."], [3031, "Gordon Ramsteak", "gordon-ramsteak", 87, 107, 180, "Crude Creek · south", "The ice cream machine? Broken since 1998!"], [3032, "Salt Bae", "salt-bae", 94, 107, 180, "Crude Creek · south", "A pinch of salt on the fries. Not a grain in the tank."], [3033, "John Seenah", "john-seenah", 98, 107, 180, "Crude Creek · south", "So you can see me after all?"], [3034, "Mike Typhoon", "mike-typhoon", 102, 107, 180, "Crude Creek · south", "Everybody has a plan until they get hit by a barrel."], [3035, "M&M", "m-m", 106, 107, 180, "Crude Creek · south", "Oil, oil, I've got a lot, buying a tanker, that's my plot."], [3036, "Kim Karcrashian", "kim-karcrashian", 114, 107, 180, "Crude Creek · south", "Are you still watching? We raised the price anyway."], [3037, "Shaquille O’Oil", "shaquille-o-oil", 118, 107, 180, "Crude Creek · south", "American football. Played with hands. The rest of the world disagrees. We don't care."], [3038, "IShowSlow", "ishowslow", 123, 107, 180, "Crude Creek · south", "Among us, red is sus. Always was."], [3039, "Chuck Drillis", "chuck-drillis", 128, 107, 180, "Crude Creek · south", "I don't look for oil. It comes to ask me where to gush."], [3042, "Gigachad", "gigachad", 136, 107, 180, "Crude Creek · south", "Height: three feet, seven burgers. Metric system? Never heard of her."], [3043, "Doge", "doge", 141, 107, 180, "Crude Creek · south", "Woof! Minecraft cow over there. Nobody here thinks it's weird."], [3045, "Ricardo Milos", "ricardo-milos", 144, 107, 180, "Crude Creek · south", "Default dance. Still annoying."], [3046, "Hasbulla", "hasbulla", 151, 107, 180, "Crude Creek · south", "I can reach the pedals. It's the view over the wheel!"], [3047, "Dr Disrespect", "dr-disrespect", 155, 107, 180, "Crude Creek · south", "Still waiting for the next big game. Coming soon since 2013."]],box=document.querySelector('#ccPeople'),hint=document.querySelector('#ccGuestHint')
 let partner='',reply='',until=0,notice='',prev='',talkId=0,talkIdx=0,talkAt=0
+const tankBox=document.getElementById('ccTankHint');let tankLast=null
+function tankHint(text){
+ if(text===tankLast)return;tankLast=text;tankBox.hidden=!text;if(!text)return
+ const row=tankBox.querySelector('.row');row.textContent=''
+ for(const part of text.split('  ·  ')){const seg=document.createElement('span')
+  const m=part.match(/^\[([A-Z0-9]+)\]\s*(.*)$/)
+  if(m){const k=document.createElement('kbd');k.textContent=m[1];seg.append(k,m[2])}else seg.textContent=part
+  row.append(seg)}
+ const f=text.match(/([\d.]+)\s*\/\s*([\d.]+)\s*l\b/)||text.match(/(\d+) l left of (\d+) l/)
+ const bar=tankBox.querySelector('.bar');bar.hidden=!f
+ if(f)bar.firstChild.style.width=Math.max(0,Math.min(100,100*parseFloat(f[1])/parseFloat(f[2])))+'%'}
 // Each guest has several lines; a new one every ~7 s while you stand by, spoken in its own voice (window.ccSay -> texas_lab.gd cc_voice).
 const VOICE_LINES={"3021": ["My big beautiful wall: three meters done. Mexico will pay. Any day now.", "Hole in one. Witnesses: none. Score: eighteen under par.", "My star is the most visited star in Texas. Mostly by dogs."], "3023": ["I climbed three steps. Fell four times. New record.", "The bike was standing still. Still counts.", "I shook hands with someone. I think."], "3002": ["I voted for the new road. And against it, just in case.", "My office is always open. So is my wallet.", "That pothole is a historic landmark. Don't touch it!"], "3003": ["My rocket landed. Technically.", "One puff on a podcast. Minus nine percent. Worth it.", "My truck is bulletproof. Not ball-proof."], "3004": ["Give me seven trillion and I'll dig you a hole.", "My pump teaches itself. So far it has learned to drip.", "It's totally safe. Probably. We'll see."], "3005": ["Warehouse bathroom break: zero minutes. Prime.", "Oil delivered by tomorrow. Bring your own oil.", "I ordered a whole ranch. It came one plank at a time."], "3006": ["The stairs were done by a stuntman.", "I do my own stunts. And my own taxes.", "This mission is impossible. Like your pickup."], "3007": ["Two people would fit on that door. And a bucket.", "Draw me like one of your tankers.", "The bear didn't eat me. It ate my lunch."], "3008": ["I'm the greatest oilman of all time. In my opinion.", "If that pump squeaked on the beat, I'd take it on tour.", "My new collection: sleeveless overalls."], "3009": ["My jet is flying to the next concert. One street over.", "I'll write a song about you. It won't be nice.", "My new song is about an empty tank. It's called Walking Home."], "3010": ["I live a quarter mile at a time. Then I refuel.", "Family comes first. And the keys to grandpa's pickup.", "That pickup has no nitro. Yet."], "3011": ["I'm training to fight a windmill. It has a longer reach.", "My manager says I'll win. He's my brother.", "Coach said punch. So I punched a barrel."], "3012": ["Last one to let go of the hose wins a tanker!", "First one to dig a hole wins another hole!", "Subscribe or no bucket for you!"], "3013": ["My watch costs more than your oil. It doesn't work.", "My sports car is so low I park it under the barrier.", "You have a job? That's sad."], "3014": ["Crime energy drink. One hundred percent crude.", "Buy my pump trading card. Value? Vibes.", "It's not a scam, it's a community."], "3015": ["Have you ever tried eating moose? It's crazy.", "Today's guest is a barrel. Three hours, no breaks.", "Did you know oil is basically old chimps? Look it up."], "3016": ["I'm doing stand-up tonight. All the chairs are in the diner.", "Why did the oilman cross the road? There was oil there.", "Don't slap anybody. Ever. Remember that."], "3019": ["Left foot, right foot, concrete!", "Even the mixer has rhythm. Listen.", "Helmet on your head and dance in your feet!"], "3020": ["Two pears for a dollar. The one with the logo costs a thousand.", "Sense of pride and accomplishment: nine ninety-nine.", "Buy a pear, you won't regret it. Maybe."], "3022": ["Cage fight with Ketamin Mask coming soon. No refunds.", "I saw you were at the pump. Want to be friends with it?", "Your data is safe with me. Mostly with me."], "3024": ["Leave the red wire alone. That's my lunchbox string.", "Dynamite is like love. You have to run.", "If you hear beeping, it's already too late!"], "3028": ["For one refinery, try two mixers. That way they keep up.", "Change is possible. So is an oil change.", "Insurance for every pump. Even the rusty one."], "3029": ["No wind on the Moon. Plenty here. Bad luck.", "Dust to dust, oil to oil.", "My broom is my best friend."], "3030": ["I only croak at sunset. In the day I've got band practice.", "My music is like mud. Smooth.", "Barbecue by the pond. The flies are free."], "3031": ["This steak is rawer than your crude!", "Who left an oil spoon in my kitchen?!", "Where's the sauce?! Why is it black?!"], "3032": ["The salt always goes over the elbow.", "Steak with gold, oil for free.", "Stay away from my salt shaker."], "3033": ["You can't see me. Not even now.", "My new movie: Invisible Oil.", "You overlooked me again, didn't you?"], "3034": ["I punched the bag. Now there's hay all over the ranch.", "I keep pigeons. Pigeons don't have oil.", "No biting today. Just pumping."], "3035": ["A rhyme for oil? Give me a sec, I've only got soil.", "My name is... wait, who am I?", "I rap fast because the tank is leaking."], "3036": ["The best light for a photo is by the yellow pump.", "Selfie with a pump: two million likes.", "This barrel suits me. Add a filter."], "3037": ["Try to sink a bucket in the drain from half the yard.", "The pickup's too small for me. I sit in the bed.", "Free throws? I'd rather throw oil buckets."], "3038": ["I ran faster than the pickup. Then it started.", "Streaming from the hole! Two viewers! Mom and me!", "I jumped over a barrel. Almost."], "3039": ["Chuck Drillis doesn't dig. The ground moves out of the way.", "I once counted to infinity. Twice.", "The oil in my boots is scared of them."], "3042": ["Leg day today. I'm pushing a tanker into town.", "My jaw has its own zip code.", "Easy work. Like everything."], "3043": ["Wow. Much oil. Such hole.", "Woof! Smell that? A sausage fell behind the diner.", "My coin is going up. Like the oil level."], "3045": ["The pickup radio only plays one song. Luckily it's mine.", "Dancing is my oil. It flows forever.", "Saloon dance at midnight. Overalls only."], "3046": ["Smallest oilman, biggest ego!", "Fight? You? You're way too slow.", "My pickup is small, but it's loud."], "3047": ["Two-time pump champion!", "I won the race twice. Once even with the engine on.", "This spot is mine. Get lost."]}
 const guestLine=r=>{const all=[r[7],...(VOICE_LINES[r[0]]||[])];return all[talkIdx%all.length]}
@@ -576,8 +596,9 @@ setInterval(()=>{
  else if(talkId!==nearby[0]){talkId=nearby[0];talkIdx=0;talkAt=Date.now();speak(talkId,guestLine(nearby))}
  else if(!reply&&Date.now()-talkAt>8000){talkIdx++;talkAt=Date.now();speak(talkId,guestLine(nearby))}
  const speech=known?nearby[1]+'  ·  [T] '+(reply?'Back':'Ask')+'  ·  [H] Album\n'+(reply||'„'+guestLine(nearby)+'“'):''
- const txt=[speech|| (Date.now()<until?notice:window.ccBoard?'[E]  Hall of Shame':window.ccPerson?window.ccPerson+'  ·  [H] Album':''),window.ccTank||window.ccOil].filter(Boolean).join('\n')
+ const txt=[speech|| (Date.now()<until?notice:window.ccBoard?'[E]  Hall of Shame':window.ccPerson?window.ccPerson+'  ·  [H] Album':''),].filter(Boolean).join('\n')
  hint.textContent=txt;hint.hidden=!txt||box.open
+ tankHint(box.open?'':(window.ccTank||window.ccOil||''))
 },120)
 })()
 </script>
@@ -586,7 +607,7 @@ setInterval(()=>{
 (()=>{const label=document.getElementById("ccTowMsg");let last=""
 setInterval(()=>{const text=window.ccTow||"";if(last===text)return;last=text;label.hidden=!text;label.textContent=text},100)})()
 </script>
-<div id="ccBuild" style="position:fixed;left:6px;bottom:4px;z-index:3000;font:600 11px system-ui;color:#fff2d6;opacity:.55;pointer-events:none">build 1219202820</div></body>
+<div id="ccBuild" style="position:fixed;left:6px;bottom:4px;z-index:3000;font:600 11px system-ui;color:#fff2d6;opacity:.55;pointer-events:none">build 1219210806</div></body>
 </html>
 
 
