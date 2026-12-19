@@ -4776,6 +4776,16 @@
           }
           if (s2.ai && i === 1) {
             let tx = b.x > 480 ? clamp(b.x + 24, 570, 890) : 812, ty = b.y + clamp(b.vy * 0.08, -35, 35);
+            if (!soccer && b.x > 480) {
+              // Get behind the puck (goal side), then strike through it towards the far goal: no pinning it in a corner.
+              const gx = 65 - b.x, gy = 291 - b.y, gl = dist(gx, gy) || 1, ux = gx / gl, uy = gy / gl;
+              p.strike = Math.max(0, (p.strike || 0) - dt);
+              if (!p.strike && dist(p.x - (b.x - ux * 58), p.y - (b.y - uy * 58)) < 26) p.strike = 0.3;
+              const reach = p.strike ? 45 : -58;
+              tx = clamp(b.x + ux * reach, 537, 913);
+              ty = b.y + uy * reach;
+              if (b.x > 880 && Math.abs(b.y - 291) > 150) ty = b.y + (b.y > 291 ? 40 : -40);
+            }
             if (soccer) {
               tx = p.x;
               ty = clamp(b.y + Math.round((291 - b.y) / 148) * 148, 211, 371);
