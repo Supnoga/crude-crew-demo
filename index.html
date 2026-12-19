@@ -4,5 +4,5 @@
 var q=location.search.slice(1).split('&').filter(Boolean);if(q.indexOf('pickup')<0)q.push('pickup');
 function go(d){location.replace(d+'/?'+q.join('&')+location.hash)}
 // latest.txt is fetched fresh every time, so even a cached copy of this page goes to the newest build
-fetch('latest.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){t=t.trim();go(/^play-[0-9]+$/.test(t)?t:'play-1219230816')},function(){go('play-1219230816')});
+fetch('latest.txt?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){t=t.trim();go(/^play-[0-9]+$/.test(t)?t:'play-1219232318')},function(){go('play-1219232318')});
 </script></head><body style="background:#242424"></body></html>
