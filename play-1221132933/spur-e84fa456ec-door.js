@@ -64,6 +64,26 @@
     if (loaded) send('station', station)
   }
   btn.onclick = open
+  // 21.12.: publish keeps only the newest builds. A game tab opened before a newer publish loses its
+  // build folder, and the saloon page (loaded on the first E) was a GitHub 404. Then load it from
+  // the newest build instead (same game protocol).
+  let retried = false
+  frame.addEventListener('load', () => {
+    if (loaded || retried) return
+    let ok = false
+    try {
+      ok = /Dusty Spur/.test(frame.contentDocument?.title || '')
+    } catch (e) {}
+    if (ok) return
+    retried = true
+    fetch('../latest.txt?' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((t) => {
+        t = t.trim()
+        if (/^play-[0-9]+$/.test(t)) frame.src = '../' + t + '/spur-e84fa456ec.html'
+      })
+      .catch(() => {})
+  })
   window.addEventListener(
     'keydown',
     (e) => {

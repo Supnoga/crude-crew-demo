@@ -4768,12 +4768,7 @@
             const sign = s2.online && i ? -1 : 1;
             [x, y] = [-sign * y, sign * x];
           }
-          if (p.mouse && !(s2.ai && i === 1)) {
-            const [mx, my] = p.mouse;
-            x = soccer ? 0 : clamp((mx - p.x) / 14, -1, 1);
-            y = clamp((my - p.y) / 14, -1, 1);
-            d = Math.max(1, dist(x, y));
-          }
+          const byMouse = !!p.mouse && !(s2.ai && i === 1);
           if (s2.ai && i === 1) {
             let tx = b.x > 480 ? clamp(b.x + 24, 570, 890) : 812, ty = b.y + clamp(b.vy * 0.08, -35, 35);
             if (!soccer && b.x > 480) {
@@ -4792,17 +4787,31 @@
             }
             if (soccer) {
               tx = p.x;
-              ty = clamp(b.y + Math.round((291 - b.y) / 148) * 148, 211, 371);
-              if (p.k <= 0 && [100, 213, 435, 674].some((z) => Math.abs(1e3 - z - b.x) < 40)) p.k = 0.32;
+              // A human-like keeper: reacts late, misjudges a little, not every touch is a kick.
+              p.err = (p.errT = (p.errT || 0) - dt) > 0 ? p.err : (p.errT = 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 70);
+              const want = clamp(b.y + p.err + Math.round((291 - b.y) / 148) * 148, 211, 371);
+              p.aimY = (p.aimY ?? p.y) + (want - (p.aimY ?? p.y)) * Math.min(1, dt * 3.2);
+              ty = p.aimY;
+              if (p.k <= 0 && Math.random() < 0.6 * dt * 8 && [100, 213, 435, 674].some((z) => Math.abs(1e3 - z - b.x) < 34)) p.k = 0.32;
             }
             x = clamp((tx - p.x) / 20, -1, 1);
             y = clamp((ty - p.y) / 19, -1, 1);
             d = Math.max(1, dist(x, y));
           }
-          let speed = s2.ai && i ? 340 : p.mouse ? 760 : 485, ox = p.x, oy = p.y;
+          let speed = s2.ai && i ? soccer ? 230 : p.strike ? 640 : 420 : 485, ox = p.x, oy = p.y;
           p.k = Math.max(0, p.k - dt);
-          if (!soccer) p.x = clamp(p.x + dt * x * speed / d, i ? 537 : 87, i ? 913 : 463);
-          p.y = clamp(p.y + dt * y * speed / d, soccer ? 207 : 78, soccer ? 375 : 504);
+          if (byMouse) {
+            // Mouse: the mallet / rods sit right under the pointer (fast, but still a real move for the physics).
+            const tx = soccer ? p.x : clamp(p.mouse[0], i ? 537 : 87, i ? 913 : 463), ty = clamp(p.mouse[1], soccer ? 207 : 78, soccer ? 375 : 504);
+            const dx = tx - p.x, dy = ty - p.y, dd = dist(dx, dy), mv = Math.min(dd, (soccer ? 1500 : 2800) * dt);
+            if (dd > 0.01) {
+              p.x += dx / dd * mv;
+              p.y += dy / dd * mv;
+            }
+          } else {
+            if (!soccer) p.x = clamp(p.x + dt * x * speed / d, i ? 537 : 87, i ? 913 : 463);
+            p.y = clamp(p.y + dt * y * speed / d, soccer ? 207 : 78, soccer ? 375 : 504);
+          }
           p.vx = (p.x - ox) / dt;
           p.vy = (p.y - oy) / dt;
         });
@@ -4836,8 +4845,8 @@
                   b.vy += p.vy * 0.47;
                   knock(1100, 0.04, 0.25, 2);
                 }
-                if ((p.k > 0.16 || s2.ai && i === 1 && p.k === 0 && (s2.aiSkip = s2.aiSkip > 0 ? s2.aiSkip - 1 : Math.random() < 0.22 ? 25 : 0) === 0) && Math.abs(b.x - x) < 43 && Math.abs(b.y - y) < 34) {
-                  b.vx = (i ? -1 : 1) * 815;
+                if ((p.k > 0.16 || s2.ai && i === 1 && p.k === 0 && (s2.aiSkip = s2.aiSkip > 0 ? s2.aiSkip - 1 : Math.random() < 0.45 ? 40 : 0) === 0) && Math.abs(b.x - x) < 43 && Math.abs(b.y - y) < 34) {
+                  b.vx = (i ? -1 : 1) * (s2.ai && i ? 620 : 800);
                   b.vy = s2.ai && i ? clamp((291 - b.y) * 1.3 + (Math.random() - 0.5) * 140, -300, 300) : clamp((b.y - y) * 12 + p.vy * 0.38, -380, 380);
                   p.k = 0.2;
                   knock(1400, 0.06, 0.45, 2);
