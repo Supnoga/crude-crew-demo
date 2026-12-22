@@ -3823,7 +3823,7 @@
       knock(v ? 420 : 160, 0.09, 0.5, 1.5);
       let t = s2.turn;
       s2.points[t] -= v;
-      s2.msg = "Player " + (t + 1) + "  \xB7  " + v + " b.";
+      s2.msg = "Player " + (t + 1) + "  \xB7  " + v + " pts";
       if (y === 650) s2.msg = "Throw too weak. Hold the mouse longer.";
       if (!s2.points[t]) s2.done = "Player " + (t + 1) + " wins!";
       else if (s2.points[t] < 0 || s2.marks.length === 3) {
@@ -4346,7 +4346,7 @@
         s2.turn = 1 - t;
       }
     },
-    score: (s2) => "Player " + (s2.turn + 1) + "  \xB7  Traf " + s2.points[s2.turn]
+    score: (s2) => "Player " + (s2.turn + 1) + "  \xB7  Target " + s2.points[s2.turn]
   };
   function computer(s2, id3) {
     if (id3 === "pool") return poolBot(s2);
@@ -4421,7 +4421,7 @@
         s2.done = s2.hits + "/9 hits · " + s2.total + " pts · best " + best2;
       }
     },
-    score: (s2) => s2.done ? s2.total + " b." : "Throw " + (s2.round + 1) + "/9 \xB7 Traf " + goalName(tour[s2.round]) + " \xB7 " + s2.total + " b."
+    score: (s2) => s2.done ? s2.total + " pts" : "Throw " + (s2.round + 1) + "/9 \xB7 Target " + goalName(tour[s2.round]) + " \xB7 " + s2.total + " pts"
   };
   var drills = [
     [1, 500, 165, 0, 205],
@@ -4491,7 +4491,7 @@
         if (!s2.delay) resetTrick(s2);
       } else pool.tick(s2, dt);
     },
-    score: (s2) => "Jamka " + Math.min(6, s2.round + 1) + "/6 · Try " + (s2.retry ? 2 : 1) + "/2 \xB7 " + s2.total + " \u2605"
+    score: (s2) => "Pocket " + Math.min(6, s2.round + 1) + "/6 · Try " + (s2.retry ? 2 : 1) + "/2 \xB7 " + s2.total + " \u2605"
   };
 
   // live.js
@@ -5227,7 +5227,7 @@
       text(s2.best, 869, 251, 54, mint, "Bangers");
       if (s2.ready) box(810, 380, 137 * s2.power, 10, gold, 5);
     },
-    score: (s2) => "Balls  " + s2.lives + "  \xB7  " + s2.points + " b."
+    score: (s2) => "Balls  " + s2.lives + "  \xB7  " + s2.points + " pts"
   };
 
   // arcade.js
@@ -5388,7 +5388,7 @@
       } else if (v === 4) s2.points += 5;
       if (s2.fuel <= 0 || !s2.cells.includes(2)) {
         best(s2, "dig", s2.points);
-        s2.done = "Haul " + s2.points + " b.";
+        s2.done = "Haul " + s2.points + " pts";
       }
     },
     draw(s2) {
