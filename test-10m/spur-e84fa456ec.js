@@ -4877,178 +4877,329 @@
 
   // sports.js
   var vs = [mint, gold];
+  // Same rules as native/games/table_game.gd (29.12.2026), read the notes there: at a friend's table both computers
+  // play, the ball belongs to the one who can touch it next (s.own), nobody waits for the net.
+  var ROWS = [100, 213, 435, 674], REACH = 50, SWING = 0.32, HITS = 0.12;
   function serve(s2, k) {
     s2.b = { x: 500, y: 291, vx: k * 215, vy: 130 * (Math.random() > 0.5 ? 1 : -1) };
     s2.delay = 1.05;
-    s2.rally = 0;
-    s2.stuck = 0;
+    s2.stuck = s2.held = s2.free = 0;
+    s2.by = -1;
+  }
+  var side = (x) => ({ x, y: 291, vx: 0, vy: 0, hx: 0, hy: 0, k: 0, again: false, mouse: null });
+  var limit = (o, a, b, top) => {
+    const v = dist(o[a], o[b]);
+    if (v > top) {
+      o[a] *= top / v;
+      o[b] *= top / v;
+    }
+  };
+  function kick(p) {
+    if (p.k > 0) p.again = true;
+    else {
+      p.k = SWING;
+      p.hit = false;
+    }
+  }
+  function checkEnd(s2) {
+    for (let i = 0; i < 2; i++) if (s2.score[i] >= 7) s2.done = "Player " + (i + 1) + " wins!";
   }
   function game(soccer) {
     return {
       name: soccer ? "Table Football" : "Air Hockey",
       live: true,
-      tip: soccer ? "Mouse moves the rows, click to kick · or W/S and F · arrows ↑/↓ and Enter." : "Move the mouse, your mallet follows it · or WASD (bottom), arrows (top). First to 7 goals wins.",
+      tip: soccer ? "Mouse moves the rows, click to kick · move while you kick to aim · or W/S and F · arrows ↑/↓ and Enter." : "Move the mouse, your mallet follows it · or WASD (bottom), arrows (top). First to 7 goals wins.",
+      soccer,
+      table: true,
       init() {
         let s2 = {
-          score: [0, 0],
-          p: [
-            { x: 210, y: 291, k: 0 },
-            { x: 790, y: 291, k: 0 }
-          ],
-          msg: "First to 7 goals wins."
+          score: [0, 0], p: [side(210), side(790)], msg: "First to 7 goals wins.",
+          own: 0, ep: 0, me: -1, n: 0, got: -1, err: [0, 0]
         };
         serve(s2, 1);
         return s2;
       },
       event(s2, e) {
-        if (e.type === "key" && e.down && soccer && e.code === "KeyF" && s2.p[e.seat].k <= 0)
-          s2.p[e.seat].k = 0.32;
         const me = s2.p[e.seat];
         if (!me) return;
-        if (e.type === "key" && e.down) me.mouse = null;
-        // Mouse: the rods (or the mallet) follow the pointer, a click kicks.
-        if (e.type === "move" || e.type === "down") me.mouse = [e.x, e.y];
-        if (e.type === "down" && soccer && me.k <= 0) me.k = 0.32;
+        if (e.type === "key") {
+          if (!e.down) return;
+          if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code)) me.mouse = null;
+          if (soccer && (e.code === "KeyF" || e.code === "Space")) kick(me);
+          return;
+        }
+        // Mouse: the rods (or the mallet) follow the pointer, a click kicks (one during the last kick comes right after it).
+        if (e.type === "move") me.mouse = [e.x, e.y];
+        if (e.type === "down" && soccer) kick(me);
+      },
+      limits: (i) => [i ? 537 : 87, soccer ? 207 : 78, i ? 913 : 463, soccer ? 375 : 504],
+      bot(s2, p, dt) {
+        const b = s2.b;
+        let tx = b.x > 480 ? clamp(b.x + 24, 570, 890) : 812, ty = b.y + clamp(b.vy * 0.08, -35, 35);
+        if (!soccer && b.x > 480) {
+          // Get behind the puck (goal side), then strike through it towards the far goal: no pinning it in a corner.
+          const gx = 65 - b.x, gy = 291 - b.y, gl = dist(gx, gy) || 1, ux = gx / gl, uy = gy / gl;
+          p.strike = Math.max(0, (p.strike || 0) - dt);
+          if (!p.strike && dist(p.x - (b.x - ux * 58), p.y - (b.y - uy * 58)) < 26) p.strike = 0.3;
+          const reach = p.strike ? 45 : -58;
+          tx = clamp(b.x + ux * reach, 537, 913);
+          ty = b.y + uy * reach;
+          if (b.x > 870 && Math.abs(b.y - 291) > 160) {
+            // Puck in a corner: back off so it can roll out instead of pinning it against the boards.
+            tx = 780;
+            ty = 291;
+          }
+        }
+        if (soccer) {
+          tx = p.x;
+          // A human-like keeper: reacts late, misjudges a little, not every touch is a kick.
+          p.err = (p.errT = (p.errT || 0) - dt) > 0 ? p.err : (p.errT = 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 70);
+          const want = clamp(b.y + p.err + Math.round((291 - b.y) / 148) * 148, 211, 371);
+          p.aimY = (p.aimY ?? p.y) + (want - (p.aimY ?? p.y)) * Math.min(1, dt * 3.2);
+          ty = p.aimY;
+          if (p.k <= 0 && Math.random() < 0.6 * dt * 8 && ROWS.some((z) => Math.abs(1e3 - z - b.x) < REACH)) kick(p);
+        }
+        return [clamp((tx - p.x) / 20, -1, 1), clamp((ty - p.y) / 19, -1, 1)];
       },
       tick(s2, dt, players2) {
-        let b = s2.b;
+        const b = s2.b;
         s2.delay = Math.max(0, s2.delay - dt);
         s2.p.forEach((p, i) => {
-          let k = players2[i], y = axis("KeyW", "KeyS", k), x = axis("KeyA", "KeyD", k), d = Math.hypot(x, y) || 1;
-          if (!soccer) {
-            const sign = s2.online && i ? -1 : 1;
-            [x, y] = [-sign * y, sign * x];
-          }
-          const byMouse = !!p.mouse && !(s2.ai && i === 1);
-          if (s2.ai && i === 1) {
-            let tx = b.x > 480 ? clamp(b.x + 24, 570, 890) : 812, ty = b.y + clamp(b.vy * 0.08, -35, 35);
-            if (!soccer && b.x > 480) {
-              // Get behind the puck (goal side), then strike through it towards the far goal: no pinning it in a corner.
-              const gx = 65 - b.x, gy = 291 - b.y, gl = dist(gx, gy) || 1, ux = gx / gl, uy = gy / gl;
-              p.strike = Math.max(0, (p.strike || 0) - dt);
-              if (!p.strike && dist(p.x - (b.x - ux * 58), p.y - (b.y - uy * 58)) < 26) p.strike = 0.3;
-              const reach = p.strike ? 45 : -58;
-              tx = clamp(b.x + ux * reach, 537, 913);
-              ty = b.y + uy * reach;
-              if (b.x > 870 && Math.abs(b.y - 291) > 160) {
-                // Puck in a corner: back off so it can roll out instead of pinning it against the boards.
-                tx = 780;
-                ty = 291;
-              }
-            }
-            if (soccer) {
-              tx = p.x;
-              // A human-like keeper: reacts late, misjudges a little, not every touch is a kick.
-              p.err = (p.errT = (p.errT || 0) - dt) > 0 ? p.err : (p.errT = 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 70);
-              const want = clamp(b.y + p.err + Math.round((291 - b.y) / 148) * 148, 211, 371);
-              p.aimY = (p.aimY ?? p.y) + (want - (p.aimY ?? p.y)) * Math.min(1, dt * 3.2);
-              ty = p.aimY;
-              if (p.k <= 0 && Math.random() < 0.6 * dt * 8 && [100, 213, 435, 674].some((z) => Math.abs(1e3 - z - b.x) < 34)) p.k = 0.32;
-            }
-            x = clamp((tx - p.x) / 20, -1, 1);
-            y = clamp((ty - p.y) / 19, -1, 1);
-            d = Math.max(1, dist(x, y));
-          }
-          let speed = s2.ai && i ? soccer ? 230 : p.strike ? 820 : 540 : 485, ox = p.x, oy = p.y;
+          const [x0, y0, x1, y1] = this.limits(i), bot = s2.ai && i === 1, far = s2.online && i !== s2.me;
+          const ox = p.x, oy = p.y;
+          let nx = ox, ny = oy;
           p.k = Math.max(0, p.k - dt);
-          if (byMouse) {
-            // Mouse: the mallet / rods sit right under the pointer (fast, but still a real move for the physics).
-            const tx = soccer ? p.x : clamp(p.mouse[0], i ? 537 : 87, i ? 913 : 463), ty = clamp(p.mouse[1], soccer ? 207 : 78, soccer ? 375 : 504);
-            const dx = tx - p.x, dy = ty - p.y, dd = dist(dx, dy), mv = Math.min(dd, (soccer ? 1500 : 12e3) * dt);
-            if (dd > 0.01) {
-              p.x += dx / dd * mv;
-              p.y += dy / dd * mv;
+          if (!p.k && p.again) {
+            p.again = false;
+            kick(p);
+          }
+          if (far) {
+            if (p.to) {
+              p.age += dt;
+              const go = Math.min(p.age, 0.06), near = 1 - Math.exp(-dt * 40);
+              nx += (p.to[0] + p.to[2] * go - ox) * near;
+              ny += (p.to[1] + p.to[3] * go - oy) * near;
+            }
+          } else if (p.mouse && !bot) {
+            const dx = clamp(p.mouse[0], x0, x1) - ox, dy = clamp(p.mouse[1], y0, y1) - oy, d = dist(dx, dy), mv = Math.min(d, 12e3 * dt);
+            if (d > 0.01) {
+              nx += dx / d * mv;
+              ny += dy / d * mv;
             }
           } else {
-            if (!soccer) p.x = clamp(p.x + dt * x * speed / d, i ? 537 : 87, i ? 913 : 463);
-            p.y = clamp(p.y + dt * y * speed / d, soccer ? 207 : 78, soccer ? 375 : 504);
+            const k = players2[i];
+            let y = axis("KeyW", "KeyS", k), x = axis("KeyA", "KeyD", k), speed = 485;
+            if (!soccer) {
+              const sign = s2.online && i ? -1 : 1;
+              [x, y] = [-sign * y, sign * x];
+            }
+            if (bot) {
+              [x, y] = this.bot(s2, p, dt);
+              speed = soccer ? 230 : p.strike ? 820 : 540;
+            }
+            const d = Math.max(1, dist(x, y));
+            nx += dt * x * speed / d;
+            ny += dt * y * speed / d;
           }
+          if (!soccer) p.x = clamp(nx, x0, x1);
+          p.y = clamp(ny, y0, y1);
           p.vx = (p.x - ox) / dt;
           p.vy = (p.y - oy) / dt;
-          if (!soccer) {
-            // The mouse comes once per picture, the rules run more often: a hit counts the speed of the last moments.
-            const ease = Math.min(1, dt / 0.022);
-            p.ox = ox;
-            p.oy = oy;
-            p.hx = (p.hx || 0) + (p.vx - (p.hx || 0)) * ease;
-            p.hy = (p.hy || 0) + (p.vy - (p.hy || 0)) * ease;
-          }
+          p.ox = ox;
+          p.oy = oy;
+          // The mouse comes once per picture, the rules run more often: a hit counts the speed of the last moments.
+          const ease = Math.min(1, dt / 0.022);
+          p.hx += (p.vx - p.hx) * ease;
+          p.hy += (p.vy - p.hy) * ease;
         });
         if (s2.delay) return;
-        s2.rally += dt;
-        if (!soccer) {
-          // as in real air hockey: nobody may keep the puck in the own half for long
-          const half = +(b.x > 500);
-          s2.held = half === (s2.half ?? half) ? (s2.held || 0) + dt : 0;
-          s2.half = half;
-          if (s2.held > 8) {
-            s2.held = 0;
-            serve(s2, half ? 1 : -1);
-            return;
-          }
+        if (s2.online && s2.own !== s2.me) return this.flyOn(s2, dt);
+        if (soccer) this.ball(s2, b, dt);
+        else this.puck(s2, b, dt);
+        if (s2.online && !s2.done && this.next(s2.b) !== s2.me) {
+          s2.own = 1 - s2.me;
+          s2.ep++;
         }
-        if (s2.rally > 4 && Math.abs(b.vy) < 50) b.vy = b.y > 291 ? -161 : 161;
+      },
+      next(b) {
+        if (!soccer) return b.x !== 500 ? +(b.x > 500) : +(b.vx > 0);
+        for (let i = 0; i < 2; i++) for (const z of ROWS) if (Math.abs(b.x - (i ? 1e3 - z : z)) < REACH + 2) return i;
+        let best = Infinity, who = +(b.vx > 0);
+        for (let i = 0; i < 2; i++)
+          for (const z of ROWS) {
+            const way = ((i ? 1e3 - z : z) - b.x) * Math.sign(b.vx);
+            if (way > 0 && way < best) {
+              best = way;
+              who = i;
+            }
+          }
+        return who;
+      },
+      walls(s2, b, dt) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y < 54 || b.y > 528) {
+          b.vy *= soccer ? -0.8 : -0.94;
+          b.y = clamp(b.y, 54, 528);
+          knock(soccer ? 700 : 1600, 0.05, 0.25, 2);
+        }
+        if (b.x < 65 || b.x > 935) {
+          if (b.y > 213 && b.y < 369) {
+            const i = +(b.x < 500);
+            s2.score[i]++;
+            beep(740, 0.24);
+            checkEnd(s2);
+            serve(s2, i ? -1 : 1);
+            return true;
+          }
+          b.vx *= soccer ? -0.8 : -1;
+          b.x = clamp(b.x, 65, 935);
+        }
+        return false;
+      },
+      puck(s2, b, dt) {
+        // as in real air hockey: nobody may keep the puck in the own half for long
+        const half = +(b.x > 500);
+        s2.held = half === (s2.half ?? half) ? s2.held + dt : 0;
+        s2.half = half;
+        if (s2.held > 8) return serve(s2, half ? 1 : -1);
         for (let j = 0; j < 3; j++) {
-          b.x += b.vx * dt / 3;
-          b.y += b.vy * dt / 3;
-          if (b.y < 54 || b.y > 528) {
-            b.vy *= soccer ? -1 : -0.94;
-            b.y = clamp(b.y, 54, 528);
-            knock(soccer ? 700 : 1600, 0.05, 0.25, 2);
-          }
-          if (b.x < 65 || b.x > 935) {
-            if (b.y > 213 && b.y < 369) {
-              let i = +(b.x < 500);
-              s2.score[i]++;
-              beep(740, 0.24);
-              if (s2.score[i] >= 7) s2.done = "Player " + (i + 1) + " wins!";
-              serve(s2, i ? -1 : 1);
-              return;
+          if (this.walls(s2, b, dt / 3)) return;
+          for (const p of s2.p) {
+            const part = (j + 1) / 3, mx = p.ox + (p.x - p.ox) * part, my = p.oy + (p.y - p.oy) * part;
+            const dx = b.x - mx, dy = b.y - my, r = dist(dx, dy) || 1;
+            if (r < 56) {
+              const v = Math.max(0, (p.hx * dx + p.hy * dy) / r);
+              if (bounce(b, mx, my, 56, v * 1.15, 0.96)) knock(2300, 0.045, 0.2 + v / 1500, 3);
             }
-            b.vx *= -1;
-            b.x = clamp(b.x, 65, 935);
           }
-          s2.p.forEach((p, i) => {
-            if (soccer)
-              figures(p, i, (x, y) => {
-                if (bounce(b, x, y, 31, 0, 0.9)) {
-                  b.vy += p.vy * 0.47;
-                  knock(1100, 0.04, 0.25, 2);
-                }
-                if ((p.k > 0.16 || s2.ai && i === 1 && p.k === 0 && (s2.aiSkip = s2.aiSkip > 0 ? s2.aiSkip - 1 : Math.random() < 0.45 ? 40 : 0) === 0) && Math.abs(b.x - x) < 43 && Math.abs(b.y - y) < 34) {
-                  b.vx = (i ? -1 : 1) * (s2.ai && i ? 620 : 800);
-                  b.vy = s2.ai && i ? clamp((291 - b.y) * 1.3 + (Math.random() - 0.5) * 140, -300, 300) : clamp((b.y - y) * 12 + p.vy * 0.38, -380, 380);
-                  p.k = 0.2;
-                  knock(1400, 0.06, 0.45, 2);
-                }
-              });
-            else {
-              const part = (j + 1) / 3, mx = p.ox + (p.x - p.ox) * part, my = p.oy + (p.y - p.oy) * part;
-              let dx = b.x - mx, dy = b.y - my, r = dist(dx, dy) || 1;
-              if (r < 56) {
-                let v2 = Math.max(0, (p.hx * dx + p.hy * dy) / r);
-                if (bounce(b, mx, my, 56, v2 * 1.15, 0.96)) knock(2300, 0.045, 0.2 + v2 / 1500, 3);
-              }
-            }
-          });
-          let v = dist(b.vx, b.vy);
-          const top = soccer ? 970 : 1450;
-          if (v > top) {
-            b.vx *= top / v;
-            b.vy *= top / v;
-          }
-          if (!soccer) {
-            // a mallet cannot press the puck into the boards
-            b.y = clamp(b.y, 54, 528);
-            if (b.y <= 213 || b.y >= 369) b.x = clamp(b.x, 65, 935);
-          }
-          if (soccer && Math.abs(b.vx) < 53) b.vx = b.vx > 0 ? 60 : -60;
+          limit(b, "vx", "vy", 1450);
+          // a mallet cannot press the puck into the boards
+          b.y = clamp(b.y, 54, 528);
+          if (b.y <= 213 || b.y >= 369) b.x = clamp(b.x, 65, 935);
         }
-        s2.stuck = Math.abs(b.vx) < 78 ? (s2.stuck || 0) + dt : 0;
-        if (s2.stuck > 1.8 || s2.rally > 12) {
+        s2.stuck = Math.abs(b.vx) < 78 ? s2.stuck + dt : 0;
+        if (s2.stuck > 1.8) {
           b.vx = (b.x > 500 ? -1 : 1) * 340;
           b.vy = (291 - b.y) * 1.6 + (Math.random() - 0.5) * 140;
-          s2.stuck = s2.rally = 0;
+          s2.stuck = 0;
+        }
+      },
+      // Table football: the ball rolls out slowly, a man stops it and keeps it at the feet, a click shoots it.
+      ball(s2, b, dt) {
+        s2.free = Math.max(0, s2.free - dt);
+        const slow = Math.exp(-dt * 0.35);
+        b.vx *= slow;
+        b.vy *= slow;
+        for (let j = 0; j < 3; j++) {
+          if (this.walls(s2, b, dt / 3)) return;
+          for (let i = 0; i < 2; i++) if (!s2.online || i === s2.me) this.men(s2, b, i, (j + 1) / 3);
+          limit(b, "vx", "vy", 1150);
+        }
+        if (!this.dribble(s2, b, dt)) {
+          s2.held = 0;
+          if (Math.abs(b.vx) < 110) {
+            const to = b.vx > 0 ? 110 : -110;
+            b.vx += clamp(to - b.vx, -dt * 260, dt * 260);
+          }
+        }
+        s2.stuck = Math.abs(b.vx) < 78 && !s2.held ? s2.stuck + dt : 0;
+        if (s2.stuck > 1.8 || s2.held > 5) {
+          b.vx = (b.x > 500 ? -1 : 1) * 340;
+          b.vy = (291 - b.y) * 1.2 + (Math.random() - 0.5) * 140;
+          s2.stuck = s2.held = 0;
+          s2.free = 0.6;
+        }
+      },
+      dribble(s2, b, dt) {
+        if (s2.free > 0 || dist(b.vx, b.vy) > 210 + Math.abs(s2.p[+(b.x > 500)].hy)) return false;
+        let at = null;
+        s2.p.forEach((p, i) => {
+          if (s2.online && i !== s2.me) return;
+          figures(p, i, (x, y) => {
+            const d = (b.x - x) * (i ? -1 : 1);
+            if (!at && d >= 0 && d <= REACH && Math.abs(b.y - y) < 36) at = [i, x, y];
+          });
+        });
+        if (!at) return false;
+        s2.held += dt;
+        const pull = 1 - Math.exp(-dt * 14);
+        b.vx += ((at[1] + (at[0] ? -34 : 34) - b.x) * 9 - b.vx) * pull;
+        b.vy += (s2.p[at[0]].hy + (at[2] - b.y) * 5 - b.vy) * pull;
+        return true;
+      },
+      men(s2, b, i, part) {
+        const p = s2.p[i], bot = s2.ai && i === 1, dir = i ? -1 : 1, swing = p.k > HITS && !p.hit;
+        if (s2.by === i && b.vx * dir > 250) return;     // my own shot: the rows in front lift their feet
+        let over = false;
+        figures({ y: p.oy + (p.y - p.oy) * part }, i, (x, y) => {
+          if (over || Math.abs(b.x - x) > 60) return;
+          const d = (b.x - x) * dir;
+          if (swing && Math.abs(b.y - y) < 36 && d > 0 && d < REACH) {
+            b.vx = dir * (bot ? 680 : 980);
+            b.vy = bot ? clamp((291 - b.y) * 1.3 + (Math.random() - 0.5) * 140, -300, 300) : clamp((b.y - y) * 6 + p.hy * 0.5, -430, 430);
+            b.x = x + dir * Math.max(32, d);
+            p.hit = true;
+            s2.by = i;
+            s2.free = 0.25;
+            knock(1400, 0.06, 0.45, 2);
+            over = true;
+            return;
+          }
+          const fast = dist(b.vx, b.vy);
+          if (bounce(b, x, y, 31, 0, 0.1)) {
+            s2.by = -1;
+            b.vy += p.hy * 0.3;
+            if (fast > 160) knock(1100, 0.04, 0.25, 2);
+          }
+        });
+      },
+      // The ball is the friend's: it flies on alone, the last mistake melts away.
+      flyOn(s2, dt) {
+        const b = s2.b, k = 1 - Math.exp(-dt * 11), fix = [s2.err[0] * k, s2.err[1] * k];
+        limit(fix, 0, 1, 1300 * dt);
+        b.x += b.vx * dt - fix[0];
+        b.y += b.vy * dt - fix[1];
+        s2.err = [s2.err[0] - fix[0], s2.err[1] - fix[1]];
+        if (b.y < 54 || b.y > 528) {
+          b.vy *= soccer ? -0.8 : -0.94;
+          b.y = clamp(b.y, 54, 528);
+        }
+        if (b.x < 65 || b.x > 935) {
+          b.x = clamp(b.x, 65, 935);
+          if (b.y <= 213 || b.y >= 369) b.vx *= soccer ? -0.8 : -1;
+        }
+      },
+      packet(s2) {
+        const p = s2.p[s2.me], b = s2.b;
+        s2.n++;
+        return [s2.n, s2.ep, s2.own, p.x, p.y, p.hx, p.hy, p.k, b.x, b.y, b.vx, b.vy, s2.delay, s2.score[0], s2.score[1], s2.by].map((v) => Math.round(v * 100) / 100);
+      },
+      take(s2, m) {
+        if (!Array.isArray(m) || m.length !== 16 || !m.every((v) => Number.isFinite(v) && Math.abs(v) <= 1e7) || m[0] <= s2.got) return;
+        s2.got = m[0];
+        const p = s2.p[1 - s2.me], [x0, y0, x1, y1] = this.limits(1 - s2.me);
+        p.to = [clamp(m[3], Math.min(x0, p.x), Math.max(x1, p.x)), clamp(m[4], y0, y1), clamp(m[5], -3e3, 3e3), clamp(m[6], -3e3, 3e3)];
+        p.age = 0;
+        if (m[7] > p.k + 0.08) p.k = Math.min(m[7], SWING);
+        if (m[1] < s2.ep || m[1] === s2.ep && s2.own === s2.me) return;     // about a ball that is mine by now
+        const fresh = m[13] + m[14] !== s2.score[0] + s2.score[1] || m[12] > s2.delay + 0.3, was = s2.b;
+        s2.ep = m[1];
+        s2.own = m[2] ? 1 : 0;
+        if (m[13] + m[14] > s2.score[0] + s2.score[1]) beep(740, 0.24);
+        s2.score = [clamp(m[13], 0, 7), clamp(m[14], 0, 7)];
+        checkEnd(s2);
+        s2.delay = clamp(m[12], 0, 1.05);
+        s2.by = m[15];
+        const x = clamp(m[8], 60, 940), y = clamp(m[9], 54, 528);
+        let off = [was.x - x, was.y - y];
+        if (!fresh && was.vx * m[10] < -1e4 && s2.own !== s2.me) knock(soccer ? 1400 : 2300, 0.05, 0.3, 2);
+        if (fresh || dist(off[0], off[1]) > 500) off = [0, 0];
+        s2.b = { x: x + off[0], y: y + off[1], vx: clamp(m[10], -1450, 1450), vy: clamp(m[11], -1450, 1450) };
+        s2.err = off;
+        if (s2.own === s2.me) {     // my ball now, from exactly where I see it
+          s2.err = [0, 0];
+          s2.stuck = s2.held = s2.free = 0;
         }
       },
       draw(s2, seat3 = 0) {
@@ -5785,7 +5936,8 @@
     $("#again").hidden = true;
   }
   function clearKeys() {
-    if (mode === "online" && seat2 === 1) send("action", { type: "release" });
+    if (mode === "online" && seat2 === 1 && !game2?.table) send("action", { type: "release" });
+    if (mode === "online" && game2?.table) players[seat2].clear();
     keys.clear();
     players[0].clear();
     if (mode !== "online") players[1].clear();
@@ -5999,6 +6151,10 @@
     startStage(id2, seat2, m === "online" ? looks2 : [outfit()]);
     s.ai = m === "ai";
     s.online = m === "online";
+    s.me = seat2;
+    lastMouse = null;
+    lateMove = null;
+    lastTurn = 0;
     if (id2 === "darts" || id2 === "clock") s.easy = easy && !s.online;
     if (id2 === "hockey" && s.ai)
       $("#tip").textContent = "Mouse, WASD or arrows · defend the bottom goal and shoot up.";
@@ -6019,7 +6175,7 @@
     $("#again").hidden = m === "online";
     lastSync = 0;
     if (m === "online")
-      $("#tip").textContent = "You are player " + (seat2 + 1) + " \xB7 " + (game2.live ? "WASD or arrows" + (id2 === "football" ? " and F to kick." : "") : game2.tip);
+      $("#tip").textContent = "You are player " + (seat2 + 1) + " \xB7 " + (game2.live ? "Mouse, WASD or arrows" + (id2 === "football" ? " · click or F to kick." : "") : game2.tip);
   }
   $("#again").onclick = () => {
     if (mode !== "online") start(mode);
@@ -6063,38 +6219,31 @@
       start("online");
     } else if (m.op === "left" && mode === "online" && !finished) lost("Opponent left");
     else if (m.op === "busy" && mode === "waiting") lost("This table is taken");
-    else if (mode === "online" && m.op === "state" && seat2 === 1 && m.data && typeof m.data === "object") {
-      const was = id2 === "hockey" && s?.p?.[0];
-      s = m.data;
-      if (was) {
-        farGoal = [s.p[0].x, s.p[0].y];
-        s.p[0].x = was.x;
-        s.p[0].y = was.y;
-      }
-    }
+    else if (game2?.table) {
+      if (mode === "online" && m.op === "live" && s) game2.take(s, m.data);
+    } else if (mode === "online" && m.op === "state" && seat2 === 1 && m.data && typeof m.data === "object") s = m.data;
     else if (mode === "online" && m.op === "action" && seat2 === 0 && m.data) apply(m.data, 1);
   });
-  // Air hockey at a friend's table: the match comes 20 times a second. Between two messages your own mallet goes
-  // with your mouse, the puck keeps flying and the friend's mallet glides.
-  var hand = null, farGoal = null;
-  function guess(dt) {
-    if (hand) {
-      s.p[1].x = clamp(hand[0], 537, 913);
-      s.p[1].y = clamp(hand[1], 78, 504);
+  // Table football and air hockey: the mallet / the rows go exactly as far as the mouse goes. Only the way counts, not the
+  // place: a hand that went over the edge and turns back moves them at once (same as _follow in native/saloon.gd).
+  var lastMouse = null, lastTurn = 0;
+  function onScreen(x, y) {
+    const [a, b, xx, xy, yx, yy, , wx, wy] = JSON.parse(bridge.spurProjection), [cx, cy, w, h] = crops[id2];
+    const u = (x - cx) / w, v = (y - cy) / h, k = 1 + u * (wx - 1) + v * (wy - 1);
+    return [(a + (xx * u * wx + yx * v * wy) / k) * innerWidth, (b + (xy * u * wx + yy * v * wy) / k) * innerHeight];
+  }
+  function follow(e) {
+    const was = lastMouse;
+    lastMouse = [e.clientX, e.clientY];
+    if (!was || !bridge.spurProjection) return;
+    const p = s.p[seat2], [x0, y0, x1, y1] = game2.limits(seat2), dx = e.clientX - was[0], dy = e.clientY - was[1];
+    const steps = clamp(Math.ceil(Math.hypot(dx / innerWidth, dy / innerHeight) / 0.12), 1, 8);
+    let to = p.mouse || [p.x, p.y];
+    for (let i = 0; i < steps; i++) {
+      const [sx, sy] = onScreen(to[0], to[1]), [x, y] = pointer({ clientX: sx + dx / steps, clientY: sy + dy / steps }, s);
+      to = [clamp(x, x0, x1), clamp(y, y0, y1)];
     }
-    if (farGoal) {
-      const near = 1 - Math.exp(-dt * 28);
-      s.p[0].x += (farGoal[0] - s.p[0].x) * near;
-      s.p[0].y += (farGoal[1] - s.p[0].y) * near;
-    }
-    if (s.delay > 0) return;
-    const b = s.b;
-    b.x = clamp(b.x + b.vx * dt, 65, 935);
-    b.y += b.vy * dt;
-    if (b.y < 54 || b.y > 528) {
-      b.y = clamp(b.y, 54, 528);
-      b.vy *= -0.94;
-    }
+    action({ type: "move", x: to[0], y: to[1] });
   }
   function apply(e, who) {
     if (!s || s.done || s.ai && !game2.live && s.turn === 1) return;
@@ -6115,7 +6264,8 @@
   }
   function action(e, p = 0) {
     if (!s || s.done || !choice.hidden) return;
-    if (mode === "online" && seat2 === 1) send("action", e);
+    if (mode === "online" && game2.table) apply(e, seat2);     // your own side runs here, on both computers
+    else if (mode === "online" && seat2 === 1) send("action", e);
     else apply(e, p);
   }
   var map = { ArrowLeft: "KeyA", ArrowRight: "KeyD", ArrowUp: "KeyW", ArrowDown: "KeyS", Enter: "KeyF" };
@@ -6133,7 +6283,6 @@
       return;
     }
     if (down) {
-      hand = null;
       keys.add(k);
       audioUnlock();
     } else keys.delete(k);
@@ -6157,11 +6306,15 @@
       }
       if (type === "down") board.setPointerCapture(e.pointerId);
       if (type === "move" && (!["claw", "football", "hockey"].includes(id2) && !e.buttons)) return;
+      if (game2?.table) {     // the hidden pointer may be anywhere, a click always kicks
+        if (type === "move") follow(e);
+        if (type === "down") action({ type, x: 0, y: 0 });
+        return;
+      }
       // The newest move is never dropped: it waits for its turn (animate sends it).
       const wait = mode === "online" && seat2 === 1 ? 33 : game2?.live ? 0 : 24;
       if (type === "move" && performance.now() - moveAt < wait) {
         lateMove = e;
-        if (id2 === "hockey") hand = pointer(e, s);
         return;
       }
       lateMove = null;
@@ -6170,7 +6323,6 @@
       if (type === "move" && !bridge.spurProjection) return;
       if (id2 === "claw") x = clamp(x, 120, 880);
       if (type === "down" && (x < 0 || y < 0 || x > 1e3 || y > 600)) return;
-      if (id2 === "hockey") hand = [x, y];
       action({ type, x, y });
     });
   var prev = 0;
@@ -6187,15 +6339,14 @@
       return;
     }
     if (!s || finished) return;
-    board.style.cursor = id2 === "hockey" && choice.hidden ? "none" : "";
+    board.style.cursor = game2?.table && choice.hidden ? "none" : "";
     if (lateMove && performance.now() - moveAt >= 33) {
       const [x, y] = pointer(lateMove, s);
       lateMove = null;
       moveAt = performance.now();
       action({ type: "move", x: id2 === "claw" ? clamp(x, 120, 880) : x, y });
     }
-    if (seat2 === 1 && id2 === "hockey" && mode === "online") guess(dt);
-    if (seat2 === 0) {
+    if (seat2 === 0 || game2.table) {
       let steps = Math.ceil(dt * 120);
       for (let i = 0; i < steps && !s.done; i++) game2.tick?.(s, dt / steps, players);
       if (s.ai && !game2.live && s.turn === 1 && !s.done) {
@@ -6205,7 +6356,17 @@
           computer(s, id2);
         }
       }
-      if (mode === "online" && (now - lastSync > (game2.live || s.roll || s.aim ? 50 : 180) || s.done && !endTime)) {
+      if (mode === "online" && game2.table) {
+        const turn = s.ep * 100 + s.score[0] + s.score[1];
+        if (turn !== lastTurn) {     // the ball changes hands or a goal: this one must arrive
+          lastTurn = turn;
+          send("live", game2.packet(s));
+        }
+        if (now - lastSync > 28) {
+          lastSync = now;
+          bridge.spurFast = JSON.stringify({ id: id2, op: "live", data: game2.packet(s) });
+        }
+      } else if (mode === "online" && (now - lastSync > (game2.live || s.roll || s.aim ? 50 : 180) || s.done && !endTime)) {
         lastSync = now;
         send("state", s);
       }

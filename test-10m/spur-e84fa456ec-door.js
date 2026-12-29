@@ -21,6 +21,7 @@
     station = ''
     window.spurState = ''
     window.spurStation = ''
+    window.spurFast = ''
     window.spurPixels = null
     document.querySelector('#canvas').focus()
     btn.hidden = !near
@@ -33,6 +34,7 @@
     spurProjection: '',
     spurConnected: false,
     spurPending: false,
+    spurFast: '',
     spurNear(raw) {
       let [key, title] = raw.split('|')
       near = key
