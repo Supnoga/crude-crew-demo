@@ -5,7 +5,10 @@
     queue = []
   let near = '',
     loaded = false,
-    station = ''
+    station = '',
+    title = '',
+    waits = {},
+    join = ''
   btn.hidden = frame.hidden = true
   btn.style.cssText =
     'position:fixed;bottom:19%;left:50%;transform:translateX(-50%);border-radius:12px;background:#ffbc46;color:#282437;border:3px solid #282437;box-shadow:0 4px #282437;padding:10px 18px;font:900 16px system-ui;cursor:pointer;z-index:101'
@@ -15,6 +18,19 @@
   document.body.append(btn, frame)
   const send = (op, data) => {
     if (frame.src) frame.contentWindow.postMessage({ op, data }, location.origin)
+  }
+  // the game a friend waits for at this machine ("darts" = both kinds of darts), '' = nobody
+  const waitsAt = (g) =>
+    (g === 'darts' ? ['darts', 'clock'] : [g]).find((x) => Object.hasOwn(waits, x)) || ''
+  function label() {
+    const w = waitsAt(near)
+    btn.textContent = title ? 'E  ·  ' + (w ? 'Join ' + waits[w] + '  ·  ' : '') + title : ''
+  }
+  function enter() {
+    send('connected', window.spurConnected)
+    send('waits', waits)
+    if (join) send('join', join)
+    else send('station', station)
   }
   function exit() {
     frame.hidden = true
@@ -36,14 +52,19 @@
     spurPending: false,
     spurFast: '',
     spurNear(raw) {
-      let [key, title] = raw.split('|')
-      near = key
+      ;[near, title = ''] = raw.split('|')
+      const key = near
       btn.hidden = !key || !frame.hidden
-      btn.textContent = title ? 'E  ·  ' + title : ''
+      label()
       if (station && station !== near) {
         send('close')
         exit()
       }
+    },
+    spurWaits(raw) {
+      waits = JSON.parse(raw)
+      label()
+      if (loaded) send('waits', waits)
     },
     spurDrain() {
       const x = queue.shift() || ''
@@ -57,13 +78,14 @@
   function open() {
     if (!near || !frame.hidden) return
     station = near
+    join = window.spurConnected ? waitsAt(near) : ''
     window.spurStation = near
     document.exitPointerLock?.()
     if (!frame.src) frame.src = 'spur-e84fa456ec.html'
     frame.hidden = false
     frame.focus()
     btn.hidden = true
-    if (loaded) send('station', station)
+    if (loaded) enter()
   }
   btn.onclick = open
   // 21.12.: publish keeps only the newest builds. A game tab opened before a newer publish loses its
@@ -117,8 +139,8 @@
     }
     if (op === 'ready') {
       loaded = true
-      send('connected', window.spurConnected)
-      if (station) send('station', station)
+      if (station) enter()
+      else send('connected', window.spurConnected)
     }
   })
   setInterval(() => {

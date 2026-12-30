@@ -3837,6 +3837,12 @@
       }
     },
     tick(s2, dt) {
+      // the third dart stays 1.2 s to be seen, then all three are pulled out (same as native/games/darts.gd)
+      s2.look = s2.next ? (s2.look || 0) + dt : 0;
+      if (s2.look > 1.2) {
+        s2.marks = [];
+        s2.next = false;
+      }
       if (s2.aim) {
         s2.hold += dt;
         const t = s2.hold;
@@ -5912,7 +5918,28 @@
     JSON.stringify({ id: id2, op, data }, (k, v) => typeof v === "number" ? Math.round(v * 1e3) / 1e3 : v)
   );
   var choice = $("#choice");
+  // 29.12.: tables where a friend waits (game -> name): one E joins him (same as native/saloon.gd)
+  var waits = {}, menu = false;
+  var waitsAt = (g) => connected ? (g === "darts" ? ["darts", "clock"] : g === "clock" ? ["clock", "darts"] : [g]).find((x) => Object.hasOwn(waits, x)) || "" : "";
+  function join(which) {
+    select(which);
+    withFriend();
+  }
+  function withFriend() {
+    if (!connected) {
+      choose(
+        "Co-op",
+        [["Back", () => select(id2)]],
+        "First join the same Co-op room in Texas. Then both pick this game."
+      );
+      return;
+    }
+    mode = "waiting";
+    send("join", outfit());
+    choose("Waiting for opponent", [["Cancel", leave]], "Your friend only has to press E at this table.");
+  }
   function choose(title, options, desc = "") {
+    menu = false;
     viewButton.hidden = true;
     choice.replaceChildren();
     let h = document.createElement("h1");
@@ -6037,19 +6064,7 @@
       picks.push(["Against the computer", () => start("ai")]);
       picks.push([
         "With a friend via Co-op",
-        () => {
-          if (!connected) {
-            choose(
-              "Co-op",
-              [["Back", () => select(id2)]],
-              "First join the same Co-op room in Texas. Then both pick this game."
-            );
-            return;
-          }
-          mode = "waiting";
-          send("join", outfit());
-          choose("Waiting for opponent", [["Cancel", leave]], "Your friend has to pick the same game and the Co-op option.");
-        }
+        withFriend
       ]);
       if (id2 === "darts" || id2 === "clock")
         picks.push([
@@ -6066,7 +6081,10 @@
         ]);
         if (easy) $("#tip").textContent = "Click a target. Co-op is always played on hard.";
       }
+      const friend = waitsAt(id2);
+      if (friend) picks.unshift(["E  ·  Join " + waits[friend], () => join(friend)]);
       choose(game2.name, picks, $("#tip").textContent);
+      menu = true;
       return;
     }
     start("solo");
@@ -6200,6 +6218,16 @@
       select(data);
       return;
     }
+    if (op === "join" && ready && data) {
+      active = true;
+      join(data);
+      return;
+    }
+    if (op === "waits") {
+      waits = data || {};
+      if (active && menu && !choice.hidden) select(id2);
+      return;
+    }
     if (op === "connected") {
       connected = !!data;
       if (!connected && ["online", "waiting"].includes(mode)) lost("Connection lost");
@@ -6276,6 +6304,11 @@
       back();
       return;
     }
+    if (down && !e.repeat && k === "KeyE" && menu && !choice.hidden && waitsAt(id2)) {
+      e.preventDefault();
+      join(waitsAt(id2));
+      return;
+    }
     if (e.repeat || !choice.hidden) return;
     if (["Space", "Enter", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)) e.preventDefault();
     if (k === "KeyC" && !viewButton.hidden) {
@@ -6349,7 +6382,7 @@
     if (seat2 === 0 || game2.table) {
       let steps = Math.ceil(dt * 120);
       for (let i = 0; i < steps && !s.done; i++) game2.tick?.(s, dt / steps, players);
-      if (s.ai && !game2.live && s.turn === 1 && !s.done) {
+      if (s.ai && !game2.live && s.turn === 1 && !s.done && !s.next) {
         s.wait = (s.wait || 0) + dt;
         if (s.wait > (id2 === "chess" ? 1.32 : 0.68)) {
           s.wait = 0;
