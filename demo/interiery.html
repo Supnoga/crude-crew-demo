@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Crude Crew · Interiors</title><style>
+body{margin:0 auto;padding:4vw;max-width:1400px;background:#282432;color:#fff0d6;font:700 18px system-ui}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;gap:12px}
+h1{font-size:clamp(23px,3vw,40px);margin:0} header a{color:#282432;background:#ffbc37;padding:10px 18px;border-radius:12px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,425px),1fr));gap:22px}
+a{color:inherit;text-decoration:none}img{border-radius:16px;display:block;width:100%;margin-bottom:8px}a:hover img{outline:3px solid #ffbc37}
+</style><header><script>/* free demo: own saves and records, the normal game in this browser is not touched */
+(()=>{const T='demo:',S=window.localStorage,has=k=>typeof k==='string'&&!(k in Storage.prototype),n=k=>T+k,mine=()=>Object.keys(S).filter(k=>k.startsWith(T)).map(k=>k.slice(T.length)),
+f={getItem:k=>S.getItem(n(k)),setItem:(k,v)=>S.setItem(n(k),v),removeItem:k=>S.removeItem(n(k)),key:i=>mine()[i]??null,clear:()=>mine().forEach(k=>S.removeItem(n(k)))};
+Object.defineProperty(window,'localStorage',{configurable:true,value:new Proxy({},{get:(_,k)=>k in f?f[k]:k==='length'?mine().length:has(k)?S.getItem(n(k))??undefined:undefined,set:(_,k,v)=>(S.setItem(n(k),v),true),deleteProperty:(_,k)=>(S.removeItem(n(k)),true),has:(_,k)=>k in f||S.getItem(n(k))!==null,ownKeys:()=>mine(),getOwnPropertyDescriptor:(_,k)=>S.getItem(n(k))===null?undefined:{value:S.getItem(n(k)),writable:true,enumerable:true,configurable:true}})});
+for(const w of ['open','deleteDatabase']){const o=IDBFactory.prototype[w];IDBFactory.prototype[w]=function(d,...a){return o.call(this,d==='/userfs'?'/userfs-demo':d,...a)}}
+})()</script><h1>Crude Crew · Interiors</h1><a href="./">Play →</a></header><main><a href="shop0.png"><img src="shop0.png" alt="Gas Station">Gas Station</a><a href="shop1.png"><img src="shop1.png" alt="Diner">Diner</a><a href="shop2.png"><img src="shop2.png" alt="Sheriff’s Office">Sheriff’s Office</a><a href="shop3.png"><img src="shop3.png" alt="Motel">Motel</a><a href="shop4.png"><img src="shop4.png" alt="General Store">General Store</a><a href="shop5.png"><img src="shop5.png" alt="Car Dealership">Car Dealership</a></main></html>
